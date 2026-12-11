@@ -1,0 +1,6 @@
+{
+  "name": "Yashil Maktab",
+  "description": "Tuman maktablarining ekologik faoliyatini yuritish, baholash va reyting qilish platformasi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
