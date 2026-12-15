@@ -33,6 +33,7 @@ import {
   SlidingTabs,
 } from '../components/MotionPrimitives.tsx';
 import { SchoolEmblem } from '../components/SchoolEmblem.tsx';
+import { ThemeToggle } from '../components/ThemeToggle.tsx';
 import { WorkDetailModal } from '../components/WorkDetailModal.tsx';
 import { WorkTypeIcon } from '../components/WorkTypeIcon.tsx';
 
@@ -361,6 +362,7 @@ export function SchoolCabinetPage({ onOpenCodeModal }: SchoolCabinetPageProps) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <ThemeToggle className="w-9 h-9" />
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-[#526059] hover:text-[#111815] hover:bg-[#f7f8f7] transition-colors whitespace-nowrap"

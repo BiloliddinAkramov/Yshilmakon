@@ -1,8 +1,11 @@
+import { handleStaticFallbackRequest } from './static-api.ts';
+
 // In-memory auth token fallbacks (never stored in localStorage/sessionStorage).
 // Primary sessions use HttpOnly; Secure; SameSite=None; Partitioned cookies.
 let schoolMemoryToken: string | null = null;
 let adminMemoryToken: string | null = null;
 let firebaseAdminIdToken: string | null = null;
+let staticHostMode = false;
 
 export function setSchoolMemoryToken(token: string | null) {
   schoolMemoryToken = token;
@@ -30,6 +33,16 @@ interface RequestOptions extends RequestInit {
 
 export async function apiRequest<T>(url: string, options: RequestOptions = {}): Promise<T> {
   const { authMode = 'none', headers: customHeaders, ...rest } = options;
+
+  if (staticHostMode && url.startsWith('/api/')) {
+    try {
+      return await handleStaticFallbackRequest<T>(url, rest);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'So‘rovni bajarishda xatolik yuz berdi.';
+      throw new ApiError(msg, 400);
+    }
+  }
+
   const headers = new Headers(customHeaders);
   headers.set('X-Requested-With', 'XMLHttpRequest');
 
@@ -47,14 +60,41 @@ export async function apiRequest<T>(url: string, options: RequestOptions = {}): 
     }
   }
 
-  const response = await fetch(url, {
-    credentials: 'include',
-    ...rest,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      credentials: 'include',
+      ...rest,
+      headers,
+    });
+  } catch {
+    if (url.startsWith('/api/')) {
+      staticHostMode = true;
+      try {
+        return await handleStaticFallbackRequest<T>(url, rest);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'So‘rovni bajarishda xatolik yuz berdi.';
+        throw new ApiError(msg, 400);
+      }
+    }
+    throw new ApiError('Tarmoq bilan bog‘lanishda xatolik yuz berdi.', 0);
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+
+  // Static deployments (e.g. Netlify) have no Express /api server and return HTML or plain 404.
+  // Automatically switch to the Firebase Firestore static-host engine in that case.
+  if (url.startsWith('/api/') && !contentType.includes('application/json')) {
+    staticHostMode = true;
+    try {
+      return await handleStaticFallbackRequest<T>(url, rest);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'So‘rovni bajarishda xatolik yuz berdi.';
+      throw new ApiError(msg, response.status === 401 ? 401 : 400);
+    }
+  }
 
   let data: unknown = null;
-  const contentType = response.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {
     data = await response.json();
   }

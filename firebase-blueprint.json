@@ -32,6 +32,115 @@
       },
       "required": ["uid", "email", "role", "createdAt"]
     },
+    "School": {
+      "title": "School",
+      "description": "Public profile of a participating district school (never stores private access codes).",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "integer",
+          "description": "Numeric identifier of the school."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Full official name of the school."
+        },
+        "number": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "School number (e.g., 103)."
+        },
+        "address": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 240,
+          "description": "District street address of the school."
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional validated image URL for the school emblem."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the school is active in the district rating."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of record creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last record update."
+        }
+      },
+      "required": [
+        "schoolId",
+        "name",
+        "number",
+        "address",
+        "logoUrl",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkType": {
+      "title": "WorkType",
+      "description": "Ecological activity category and score points.",
+      "type": "object",
+      "properties": {
+        "typeId": {
+          "type": "integer",
+          "description": "Numeric identifier of the work type."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Category display name."
+        },
+        "points": {
+          "type": "integer",
+          "description": "Points awarded per approved work."
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Duotone icon identifier."
+        },
+        "metricKind": {
+          "type": "string",
+          "enum": ["trees", "paper", "general"],
+          "description": "Metric category for district statistics."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "typeId",
+        "name",
+        "points",
+        "icon",
+        "metricKind",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "EcoWorkPost": {
       "title": "EcoWorkPost",
       "description": "School ecological work report with up to 6 validated image URLs and description published for the district rating.",
@@ -152,6 +261,14 @@
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Stores verified district administrators for Firestore RBAC."
+    },
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/School" },
+      "description": "Stores public district school profiles."
+    },
+    "/workTypes/{typeId}": {
+      "schema": { "$ref": "#/entities/WorkType" },
+      "description": "Stores ecological work categories and points."
     },
     "/ecoWorks/{workId}": {
       "schema": { "$ref": "#/entities/EcoWorkPost" },

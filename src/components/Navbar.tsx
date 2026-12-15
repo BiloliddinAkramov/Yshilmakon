@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import { SITE_CONFIG } from '../config/site.ts';
 import { EASE_OUT_EXPO } from './MotionPrimitives.tsx';
+import { ThemeToggle } from './ThemeToggle.tsx';
 
 interface NavbarProps {
   onStartClick: () => void;
@@ -145,8 +146,10 @@ export function Navbar({ onStartClick }: NavbarProps) {
           )}
         </nav>
 
-        {/* Zone 3: Single primary action */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Theme toggle + primary action */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <ThemeToggle />
+
           <motion.button
             type="button"
             whileHover={{ y: -1 }}

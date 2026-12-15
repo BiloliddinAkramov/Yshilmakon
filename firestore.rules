@@ -49,6 +49,10 @@ service cloud.firestore {
          url.matches('^https://[^\\s]+$'));
     }
 
+    function isValidOptionalLogoUrl(url) {
+      return url is string && (url.size() == 0 || isValidImageUrl(url));
+    }
+
     function isValidImageUrls(urls) {
       return urls is list &&
         urls.size() >= 1 &&
@@ -68,6 +72,65 @@ service cloud.firestore {
         data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
         data.role is string && data.role == 'admin' &&
         data.createdAt is timestamp;
+    }
+
+    function isValidSchool(data) {
+      return data.keys().hasAll([
+        'schoolId',
+        'name',
+        'number',
+        'address',
+        'logoUrl',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'schoolId',
+        'name',
+        'number',
+        'address',
+        'logoUrl',
+        'isActive',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.schoolId is int && data.schoolId > 0 &&
+      data.name is string && data.name.size() >= 3 && data.name.size() <= 160 &&
+      data.number is string && data.number.size() >= 1 && data.number.size() <= 30 &&
+      data.address is string && data.address.size() >= 4 && data.address.size() <= 240 &&
+      isValidOptionalLogoUrl(data.logoUrl) &&
+      data.isActive is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkType(data) {
+      return data.keys().hasAll([
+        'typeId',
+        'name',
+        'points',
+        'icon',
+        'metricKind',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'typeId',
+        'name',
+        'points',
+        'icon',
+        'metricKind',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.typeId is int && data.typeId > 0 &&
+      data.name is string && data.name.size() >= 3 && data.name.size() <= 120 &&
+      data.points is int && data.points >= 1 && data.points <= 500 &&
+      data.icon is string && data.icon.size() >= 2 && data.icon.size() <= 40 &&
+      data.metricKind is string && data.metricKind in ['trees', 'paper', 'general'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
     }
 
     function isValidEcoWork(data) {
@@ -156,7 +219,82 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // COLLECTION 2: /ecoWorks/{workId} (Public Approved Feed + Admin Writes)
+    // COLLECTION 2: /schools/{schoolId} (Public Active Schools + Admin Writes)
+    // =========================================================================
+
+    match /schools/{schoolId} {
+      allow get: if isValidId(schoolId) && (
+        existing().isActive == true || isAdmin()
+      );
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(schoolId) &&
+        isValidSchool(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedEmail() &&
+        isValidId(schoolId) &&
+        isValidSchool(incoming()) &&
+        incoming().schoolId == existing().schoolId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'number',
+            'address',
+            'logoUrl',
+            'isActive',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedEmail() &&
+        isValidId(schoolId) &&
+        isAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION 3: /workTypes/{typeId} (Public Categories + Admin Writes)
+    // =========================================================================
+
+    match /workTypes/{typeId} {
+      allow get: if isValidId(typeId) && (existing().points >= 1 || isAdmin());
+      allow list: if existing().points >= 1 || isAdmin();
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(typeId) &&
+        isValidWorkType(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedEmail() &&
+        isValidId(typeId) &&
+        isValidWorkType(incoming()) &&
+        incoming().typeId == existing().typeId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'points',
+          'icon',
+          'metricKind',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedEmail() &&
+        isValidId(typeId) &&
+        isAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION 4: /ecoWorks/{workId} (Public Approved Feed + Admin Writes)
     // =========================================================================
 
     match /ecoWorks/{workId} {

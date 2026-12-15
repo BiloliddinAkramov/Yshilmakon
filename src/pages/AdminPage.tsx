@@ -49,6 +49,7 @@ import {
   SPRING_SNAPPY,
 } from '../components/MotionPrimitives.tsx';
 import { SchoolEmblem } from '../components/SchoolEmblem.tsx';
+import { ThemeToggle } from '../components/ThemeToggle.tsx';
 import { WorkDetailModal } from '../components/WorkDetailModal.tsx';
 import { WorkTypeIcon } from '../components/WorkTypeIcon.tsx';
 
@@ -609,13 +610,16 @@ export function AdminPage() {
             <DuotoneIconFrame size="md">
               <DuotoneIcon name="shield" className="w-6 h-6" />
             </DuotoneIconFrame>
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#526059] hover:text-[#111815]"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Bosh sahifa</span>
-            </Link>
+            <div className="flex items-center gap-2.5">
+              <ThemeToggle className="w-9 h-9" />
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#526059] hover:text-[#111815]"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Bosh sahifa</span>
+              </Link>
+            </div>
           </div>
 
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#111815] mb-1.5">
@@ -722,10 +726,10 @@ export function AdminPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f7f8f7] text-[#111815] flex flex-col lg:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-[#e4e9e5] shrink-0 flex flex-col">
-        <div className="h-16 px-5 border-b border-[#e4e9e5] flex items-center justify-between">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#f7f8f7] text-[#111815] flex flex-col lg:flex-row">
+      {/* Pinned Left Sidebar (stays locked in place while right workspace scrolls) */}
+      <aside className="sticky top-0 z-30 lg:static lg:w-64 lg:h-screen lg:overflow-y-auto bg-white border-b lg:border-b-0 lg:border-r border-[#e4e9e5] shrink-0 flex flex-col">
+        <div className="h-16 px-5 border-b border-[#e4e9e5] flex items-center justify-between shrink-0">
           <Link
             to="/"
             className="inline-flex items-center gap-2 font-display text-base font-bold text-[#111815] tracking-tight"
@@ -736,7 +740,7 @@ export function AdminPage() {
           <span className="text-xs font-mono text-[#15803d]">Admin</span>
         </div>
 
-        <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto">
+        <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto shrink-0">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -770,8 +774,9 @@ export function AdminPage() {
           })}
         </nav>
 
-        <div className="hidden lg:flex mt-auto p-4 border-t border-[#e4e9e5] flex-col gap-2">
+        <div className="hidden lg:flex mt-auto p-4 border-t border-[#e4e9e5] flex-col gap-2 shrink-0">
           <div className="text-xs text-[#526059] truncate px-2">Kirgan: {adminLoginName}</div>
+          <ThemeToggle showLabel />
           <Link
             to="/"
             className="flex items-center gap-2 px-3 h-9 rounded-lg text-xs font-medium text-[#526059] hover:text-[#111815] hover:bg-[#f7f8f7]"
@@ -790,10 +795,10 @@ export function AdminPage() {
         </div>
       </aside>
 
-      {/* Main Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 bg-white border-b border-[#e4e9e5] px-4 sm:px-8 flex items-center justify-between gap-4">
-          <div className="text-sm text-[#526059]">
+      {/* Main Right Workspace (scrolls independently) */}
+      <div className="flex-1 min-w-0 flex flex-col lg:h-screen lg:overflow-hidden">
+        <header className="h-16 shrink-0 bg-white border-b border-[#e4e9e5] px-4 sm:px-8 flex items-center justify-between gap-4">
+          <div className="text-sm text-[#526059] truncate">
             <span>Admin</span>
             <span className="mx-2 text-[#cbd5ce]">/</span>
             <span className="font-semibold text-[#111815]">
@@ -801,7 +806,7 @@ export function AdminPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             {busyMessage && <span className="text-xs text-[#15803d]">{busyMessage}</span>}
             {activeTab === 'moderation' && (
               <motion.button
@@ -825,6 +830,7 @@ export function AdminPage() {
                 <span>Maktab qo‘shish</span>
               </motion.button>
             )}
+            <ThemeToggle className="w-9 h-9" />
             <button
               type="button"
               onClick={handleLogout}
@@ -836,7 +842,8 @@ export function AdminPage() {
           </div>
         </header>
 
-        <main className="p-4 sm:p-8 max-w-[1140px] w-full space-y-6">
+        <main className="flex-1 lg:overflow-y-auto p-4 sm:p-8 w-full">
+          <div className="max-w-[1140px] w-full space-y-6">
           {bannerError && (
             <div className="rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-sm text-[#b91c1c] flex items-center justify-between gap-3">
               <span>{bannerError}</span>
@@ -1870,6 +1877,7 @@ export function AdminPage() {
               )}
             </motion.div>
           </AnimatePresence>
+          </div>
         </main>
       </div>
 
