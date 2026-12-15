@@ -4,6 +4,7 @@ import path from 'node:path';
 import multer from 'multer';
 
 export const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
+export const MAX_WORK_IMAGES = 6;
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -12,7 +13,7 @@ export const uploadMiddleware = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: MAX_FILE_SIZE,
-    files: 5,
+    files: MAX_WORK_IMAGES,
   },
   fileFilter: (_req, file, cb) => {
     if (!ALLOWED_MIMES.has(file.mimetype)) {

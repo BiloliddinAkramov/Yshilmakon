@@ -22,8 +22,15 @@ export function WorkDetailModal({ work, onClose }: WorkDetailModalProps) {
 
   useEffect(() => {
     if (!work) return;
+    const count = work.images.length;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      if (count > 1 && e.key === 'ArrowRight') {
+        setActiveIdx((i) => (i + 1) % count);
+      }
+      if (count > 1 && e.key === 'ArrowLeft') {
+        setActiveIdx((i) => (i - 1 + count) % count);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -73,6 +80,12 @@ export function WorkDetailModal({ work, onClose }: WorkDetailModalProps) {
                 </motion.div>
               </AnimatePresence>
 
+              {images.length > 1 && (
+                <div className="absolute top-4 left-4 px-2.5 py-1 rounded-lg bg-[#111815]/75 text-white font-mono text-xs tabular-nums">
+                  {activeIdx + 1} / {images.length}
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={onClose}
@@ -105,13 +118,13 @@ export function WorkDetailModal({ work, onClose }: WorkDetailModalProps) {
             </div>
 
             {images.length > 1 && (
-              <div className="flex items-center gap-2 px-6 pt-4 overflow-x-auto">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 px-6 pt-4">
                 {images.map((img, idx) => (
                   <button
-                    key={img.id}
+                    key={img.id || idx}
                     type="button"
                     onClick={() => setActiveIdx(idx)}
-                    className={`w-16 h-12 rounded-lg overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
+                    className={`aspect-[4/3] rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
                       idx === activeIdx
                         ? 'border-[#15803d] opacity-100'
                         : 'border-transparent opacity-65 hover:opacity-100'

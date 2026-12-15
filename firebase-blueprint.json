@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized district administrator record stored in Firestore for role-based access control.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 200,
+          "description": "Verified administrator email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Role assigned to this user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin record was created."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "EcoWorkPost": {
+      "title": "EcoWorkPost",
+      "description": "School ecological work report with up to 6 validated image URLs and description published for the district rating.",
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "integer",
+          "description": "Numeric work identifier linked to the district database."
+        },
+        "schoolId": {
+          "type": "integer",
+          "description": "Numeric identifier of the school that performed the work."
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Full display name of the school."
+        },
+        "schoolNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "School number (e.g., 103)."
+        },
+        "typeId": {
+          "type": "integer",
+          "description": "Numeric identifier of the ecological work type."
+        },
+        "typeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Label of the ecological work category."
+        },
+        "typeIcon": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Icon key for the ecological work category."
+        },
+        "typePoints": {
+          "type": "integer",
+          "description": "Score points awarded for this work."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160,
+          "description": "Short headline of the ecological activity."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000,
+          "description": "Detailed caption/note (izoh) displayed underneath the photos."
+        },
+        "workDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Date the ecological activity took place in YYYY-MM-DD format."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Optional quantitative metric (trees planted or paper kg)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["approved", "pending", "rejected"],
+          "description": "Moderation status of the work."
+        },
+        "imageUrls": {
+          "type": "array",
+          "description": "Bounded list of 1 to 6 validated image URLs (never base64)."
+        },
+        "publishedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator who published/synced this work."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of document creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last document update."
+        }
+      },
+      "required": [
+        "workId",
+        "schoolId",
+        "schoolName",
+        "schoolNumber",
+        "typeId",
+        "typeName",
+        "typeIcon",
+        "typePoints",
+        "title",
+        "description",
+        "workDate",
+        "quantity",
+        "status",
+        "imageUrls",
+        "publishedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Stores verified district administrators for Firestore RBAC."
+    },
+    "/ecoWorks/{workId}": {
+      "schema": { "$ref": "#/entities/EcoWorkPost" },
+      "description": "Stores ecological work reports with 1-6 photo URLs and captions for schools."
+    }
+  }
+}

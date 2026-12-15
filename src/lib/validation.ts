@@ -49,6 +49,11 @@ export const updateWorkSchema = createWorkSchema.partial().refine(
   { message: 'Yangilash uchun kamida bitta maydon kiriting.' },
 );
 
+export const adminCreateWorkSchema = createWorkSchema.extend({
+  schoolId: z.coerce.number().int().positive('Maktabni tanlang.'),
+  status: z.enum(['approved', 'pending']).optional().default('approved'),
+});
+
 export const createSchoolSchema = z.object({
   name: z
     .string()

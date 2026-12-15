@@ -160,7 +160,7 @@ export function SchoolCabinetPage({ onOpenCodeModal }: SchoolCabinetPageProps) {
     const chosen = Array.from(e.target.files || []);
     if (chosen.length === 0) return;
 
-    const combined = [...files, ...chosen].slice(0, 5);
+    const combined = [...files, ...chosen].slice(0, 6);
     for (const f of combined) {
       if (!ALLOWED_MIME.has(f.type)) {
         setFormError('Faqat JPG, PNG yoki WebP formatidagi rasmlar qabul qilinadi.');
@@ -197,7 +197,7 @@ export function SchoolCabinetPage({ onOpenCodeModal }: SchoolCabinetPageProps) {
       return;
     }
     if (!editingWork && files.length < 1) {
-      setFormError('Kamida 1 ta foto dalil yuklash shart (ko‘pi bilan 5 ta).');
+      setFormError('Kamida 1 ta foto dalil yuklash shart (ko‘pi bilan 6 ta).');
       return;
     }
 
@@ -648,9 +648,9 @@ export function SchoolCabinetPage({ onOpenCodeModal }: SchoolCabinetPageProps) {
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-xs font-medium text-[#111815]">
-                      Rasmlar yuklash (1–5 ta · JPG, PNG, WebP · maks. 5 MB)
+                      Rasmlar yuklash (1–6 ta · JPG, PNG, WebP · maks. 5 MB)
                     </label>
-                    <span className="text-xs font-mono text-[#526059]">{files.length}/5</span>
+                    <span className="text-xs font-mono text-[#526059]">{files.length}/6</span>
                   </div>
 
                   {editingWork && files.length === 0 && (
@@ -676,7 +676,7 @@ export function SchoolCabinetPage({ onOpenCodeModal }: SchoolCabinetPageProps) {
                   </label>
 
                   {previews.length > 0 && (
-                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 mt-4">
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 mt-4">
                       {previews.map((url, idx) => (
                         <div
                           key={url}

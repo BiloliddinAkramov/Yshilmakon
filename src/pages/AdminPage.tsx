@@ -1,4 +1,4 @@
-import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  ImagePlus,
   Lock,
   LogOut,
   Pencil,
@@ -24,7 +25,12 @@ import {
   setAdminMemoryToken,
   setFirebaseAdminToken,
 } from '../lib/api.ts';
-import { logOutFirebase, signInWithGoogle } from '../lib/firebase.ts';
+import {
+  logOutFirebase,
+  removeEcoWorkFromFirestore,
+  signInWithGoogle,
+  syncEcoWorkToFirestore,
+} from '../lib/firebase.ts';
 import type {
   AdminDashboardResponse,
   AdminSchoolItem,
@@ -58,11 +64,19 @@ const ICON_OPTIONS = [
 ];
 
 const MODERATION_TABS = [
+  { value: 'all' as const, label: 'Barchasi' },
   { value: 'pending' as const, label: 'Kutilmoqda' },
   { value: 'approved' as const, label: 'Tasdiqlangan' },
   { value: 'rejected' as const, label: 'Rad etilgan' },
-  { value: 'all' as const, label: 'Barchasi' },
 ];
+
+const MAX_WORK_IMAGES = 6;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export function AdminPage() {
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -98,10 +112,24 @@ export function AdminPage() {
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [confirmDeleteSchoolId, setConfirmDeleteSchoolId] = useState<number | null>(null);
 
-  // Moderation reject state
+  // Moderation & publishing state
   const [rejectingWorkId, setRejectingWorkId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [previewWork, setPreviewWork] = useState<EcoWork | null>(null);
+  const [confirmDeleteWorkId, setConfirmDeleteWorkId] = useState<number | null>(null);
+  const [bannerSuccess, setBannerSuccess] = useState<string | null>(null);
+
+  // Admin publish work form state (up to 6 photos + description + school)
+  const [workFormOpen, setWorkFormOpen] = useState(false);
+  const [wSchoolId, setWSchoolId] = useState('');
+  const [wTypeId, setWTypeId] = useState('');
+  const [wTitle, setWTitle] = useState('');
+  const [wDescription, setWDescription] = useState('');
+  const [wDate, setWDate] = useState(todayIso());
+  const [wQuantity, setWQuantity] = useState('');
+  const [wStatus, setWStatus] = useState<'approved' | 'pending'>('approved');
+  const [wFiles, setWFiles] = useState<File[]>([]);
+  const [wPreviews, setWPreviews] = useState<string[]>([]);
 
   // Work type form state
   const [editingType, setEditingType] = useState<WorkType | null>(null);
@@ -109,6 +137,18 @@ export function AdminPage() {
   const [tPoints, setTPoints] = useState('5');
   const [tIcon, setTIcon] = useState('leaf');
   const [tMetric, setTMetric] = useState<'trees' | 'paper' | 'general'>('general');
+
+  useEffect(() => {
+    const urls = wFiles.map((f) => URL.createObjectURL(f));
+    setWPreviews(urls);
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [wFiles]);
+
+  const selectedAdminWorkType = useMemo(() => {
+    return typesList.find((wt) => String(wt.id) === wTypeId) ?? null;
+  }, [typesList, wTypeId]);
 
   const checkAdminStatus = useCallback(async () => {
     setCheckingAuth(true);
@@ -331,15 +371,138 @@ export function AdminPage() {
     setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
   }
 
+  // Admin Publish Work handlers (1-6 images + description + school)
+  function openNewWorkForm() {
+    setBannerError(null);
+    setBannerSuccess(null);
+    setWSchoolId(schoolsList[0] ? String(schoolsList[0].id) : '');
+    setWTypeId(typesList[0] ? String(typesList[0].id) : '');
+    setWTitle('');
+    setWDescription('');
+    setWDate(todayIso());
+    setWQuantity('');
+    setWStatus('approved');
+    setWFiles([]);
+    setWorkFormOpen(true);
+  }
+
+  function handleAdminWorkFilesChange(e: ChangeEvent<HTMLInputElement>) {
+    setBannerError(null);
+    const chosen = Array.from(e.target.files || []);
+    if (chosen.length === 0) return;
+
+    const combined = [...wFiles, ...chosen].slice(0, MAX_WORK_IMAGES);
+    for (const f of combined) {
+      if (!ALLOWED_IMAGE_MIME.has(f.type)) {
+        setBannerError('Faqat JPG, PNG yoki WebP formatidagi rasmlar qabul qilinadi.');
+        return;
+      }
+      if (f.size > MAX_IMAGE_BYTES) {
+        setBannerError(`“${f.name}” hajmi 5 MB dan katta. Kichikroq rasm yuklang.`);
+        return;
+      }
+    }
+    setWFiles(combined);
+    e.target.value = '';
+  }
+
+  function removeAdminWorkFile(index: number) {
+    setWFiles((prev) => prev.filter((_, idx) => idx !== index));
+  }
+
+  async function handlePublishAdminWork(e: FormEvent) {
+    e.preventDefault();
+    setBannerError(null);
+    setBannerSuccess(null);
+
+    if (!wSchoolId) {
+      setBannerError('Qaysi maktabga tegishli ekanini tanlang.');
+      return;
+    }
+    if (!wTypeId) {
+      setBannerError('Ish turini tanlang.');
+      return;
+    }
+    if (wTitle.trim().length < 4) {
+      setBannerError('Sarlavha kamida 4 ta belgidan iborat bo‘lishi kerak.');
+      return;
+    }
+    if (wDescription.trim().length < 10) {
+      setBannerError('Izoh kamida 10 ta belgidan iborat bo‘lishi kerak.');
+      return;
+    }
+    if (wFiles.length < 1 || wFiles.length > MAX_WORK_IMAGES) {
+      setBannerError(`Kamida 1 ta, ko‘pi bilan ${MAX_WORK_IMAGES} ta rasm yuklang.`);
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append('schoolId', wSchoolId);
+    fd.append('typeId', wTypeId);
+    fd.append('title', wTitle.trim());
+    fd.append('description', wDescription.trim());
+    fd.append('workDate', wDate);
+    fd.append('quantity', wQuantity.trim() ? wQuantity.trim() : '0');
+    fd.append('status', wStatus);
+    wFiles.forEach((f) => fd.append('images', f));
+
+    setBusyMessage('Rasmlar yuklanmoqda va saqlanmoqda...');
+    try {
+      const res = await apiRequest<{ work: EcoWork }>('/api/admin/works', {
+        method: 'POST',
+        authMode: 'admin',
+        body: fd,
+      });
+
+      // Mirror to Firebase Firestore when verified Google admin session is active
+      await syncEcoWorkToFirestore(res.work).catch(() => false);
+
+      setWorkFormOpen(false);
+      setWFiles([]);
+      setWorksFilter(wStatus);
+      setBannerSuccess(
+        wStatus === 'approved'
+          ? `“${res.work.title}” (${res.work.images.length} ta rasm) muvaffaqiyatli saytga joylandi.`
+          : `“${res.work.title}” kutilayotgan ishlar ro‘yxatiga qo‘shildi.`,
+      );
+      await loadWorkspaceData();
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : 'Ishni joylashda xatolik yuz berdi.');
+    } finally {
+      setBusyMessage(null);
+    }
+  }
+
+  async function handleDeleteAdminWork(id: number) {
+    setBusyMessage('Ish o‘chirilmoqda...');
+    setBannerError(null);
+    try {
+      await apiRequest(`/api/admin/works/${id}`, {
+        method: 'DELETE',
+        authMode: 'admin',
+      });
+      await removeEcoWorkFromFirestore(id).catch(() => false);
+      setConfirmDeleteWorkId(null);
+      setBannerSuccess('Ish muvaffaqiyatli o‘chirildi.');
+      await loadWorkspaceData();
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : 'Ishni o‘chirishda xatolik.');
+    } finally {
+      setBusyMessage(null);
+    }
+  }
+
   // Moderation handlers
   async function handleApproveWork(id: number) {
     setBusyMessage('Tasdiqlanmoqda...');
+    setBannerError(null);
     try {
-      await apiRequest(`/api/admin/works/${id}/moderate`, {
+      const res = await apiRequest<{ work: EcoWork }>(`/api/admin/works/${id}/moderate`, {
         method: 'PATCH',
         authMode: 'admin',
         body: JSON.stringify({ status: 'approved' }),
       });
+      await syncEcoWorkToFirestore(res.work).catch(() => false);
       await loadWorkspaceData();
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Tasdiqlashda xatolik.');
@@ -354,12 +517,14 @@ export function AdminPage() {
       return;
     }
     setBusyMessage('Rad etilmoqda...');
+    setBannerError(null);
     try {
-      await apiRequest(`/api/admin/works/${id}/moderate`, {
+      const res = await apiRequest<{ work: EcoWork }>(`/api/admin/works/${id}/moderate`, {
         method: 'PATCH',
         authMode: 'admin',
         body: JSON.stringify({ status: 'rejected', rejectReason: rejectReason.trim() }),
       });
+      await syncEcoWorkToFirestore(res.work).catch(() => false);
       setRejectingWorkId(null);
       setRejectReason('');
       await loadWorkspaceData();
@@ -548,7 +713,7 @@ export function AdminPage() {
     { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
     {
       id: 'moderation',
-      label: 'Moderatsiya',
+      label: 'Ishlar',
       icon: 'moderation',
       count: dashboard?.stats.pendingWorks,
     },
@@ -638,6 +803,17 @@ export function AdminPage() {
 
           <div className="flex items-center gap-3">
             {busyMessage && <span className="text-xs text-[#15803d]">{busyMessage}</span>}
+            {activeTab === 'moderation' && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={openNewWorkForm}
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#15803d] hover:bg-[#166534] text-white text-xs font-medium whitespace-nowrap cursor-pointer"
+              >
+                <ImagePlus className="w-3.5 h-3.5" />
+                <span>Yangi ish joylash</span>
+              </motion.button>
+            )}
             {activeTab === 'schools' && (
               <motion.button
                 type="button"
@@ -665,6 +841,19 @@ export function AdminPage() {
             <div className="rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-sm text-[#b91c1c] flex items-center justify-between gap-3">
               <span>{bannerError}</span>
               <button type="button" onClick={() => setBannerError(null)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {bannerSuccess && (
+            <div className="rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-3 text-sm text-[#15803d] flex items-center justify-between gap-3">
+              <span>{bannerSuccess}</span>
+              <button
+                type="button"
+                onClick={() => setBannerSuccess(null)}
+                className="cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -783,28 +972,356 @@ export function AdminPage() {
                 </div>
               )}
 
-              {/* TAB 2: MODERATION */}
+              {/* TAB 2: ISHLAR & MODERATION */}
               {activeTab === 'moderation' && (
                 <div className="space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h1 className="font-display text-xl font-bold text-[#111815]">
-                      Ishlarni moderatsiya qilish
-                    </h1>
+                    <div>
+                      <h1 className="font-display text-xl font-bold text-[#111815]">
+                        Maktablar ishlari va moderatsiya
+                      </h1>
+                      <p className="text-xs text-[#526059] mt-0.5">
+                        Maktablar keltirgan rasmlarni (6 tagacha) izohi bilan saytga joylang yoki
+                        yuborilgan ishlarni tasdiqlang
+                      </p>
+                    </div>
 
-                    <SlidingTabs
-                      options={MODERATION_TABS}
-                      value={worksFilter}
-                      onChange={setWorksFilter}
-                      layoutId="admin-mod-tab"
-                      ariaLabel="Moderatsiya holati"
-                      size="sm"
-                      tone="white"
-                    />
+                    <div className="flex flex-wrap items-center gap-3">
+                      {!workFormOpen && (
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.97 }}
+                          onClick={openNewWorkForm}
+                          className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#15803d] hover:bg-[#166534] text-white text-xs font-medium whitespace-nowrap cursor-pointer"
+                        >
+                          <ImagePlus className="w-4 h-4" />
+                          <span>Rasm va izoh joylash</span>
+                        </motion.button>
+                      )}
+
+                      <SlidingTabs
+                        options={MODERATION_TABS}
+                        value={worksFilter}
+                        onChange={setWorksFilter}
+                        layoutId="admin-mod-tab"
+                        ariaLabel="Ishlar holati"
+                        size="sm"
+                        tone="white"
+                      />
+                    </div>
                   </div>
 
+                  {/* Admin Direct Publish Work Form (1-6 photos + izoh + school) */}
+                  <AnimatePresence>
+                    {workFormOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+                        className="bg-white rounded-2xl border border-[#e4e9e5] p-6"
+                      >
+                        <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#eef1ef]">
+                          <div className="flex items-center gap-3">
+                            <DuotoneIconFrame size="sm">
+                              <DuotoneIcon name="step-upload" className="w-5 h-5" />
+                            </DuotoneIconFrame>
+                            <div>
+                              <h2 className="font-display text-lg font-bold text-[#111815]">
+                                Maktab nomidan yangi ish joylash
+                              </h2>
+                              <p className="text-xs text-[#526059]">
+                                6 tagacha rasm yuklang, ostiga izoh yozing va qaysi maktabdan
+                                ekanini belgilang
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setWorkFormOpen(false)}
+                            className="p-1.5 rounded-lg hover:bg-[#f7f8f7] cursor-pointer"
+                            aria-label="Yopish"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <form onSubmit={handlePublishAdminWork} className="space-y-5">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                              <label
+                                htmlFor="admin-work-school"
+                                className="block text-xs font-medium text-[#111815] mb-1.5"
+                              >
+                                Qaysi maktabdan
+                              </label>
+                              <select
+                                id="admin-work-school"
+                                value={wSchoolId}
+                                onChange={(e) => setWSchoolId(e.target.value)}
+                                required
+                                className="w-full h-11 px-3.5 rounded-xl border border-[#d6ded8] bg-white text-sm text-[#111815] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/15"
+                              >
+                                {schoolsList.map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.number}-maktab — {s.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor="admin-work-type"
+                                className="block text-xs font-medium text-[#111815] mb-1.5"
+                              >
+                                Ish turi
+                              </label>
+                              <select
+                                id="admin-work-type"
+                                value={wTypeId}
+                                onChange={(e) => setWTypeId(e.target.value)}
+                                required
+                                className="w-full h-11 px-3.5 rounded-xl border border-[#d6ded8] bg-white text-sm text-[#111815] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/15"
+                              >
+                                {typesList.map((wt) => (
+                                  <option key={wt.id} value={wt.id}>
+                                    {wt.name} (+{wt.points} ball)
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor="admin-work-date"
+                                className="block text-xs font-medium text-[#111815] mb-1.5"
+                              >
+                                Sana
+                              </label>
+                              <input
+                                id="admin-work-date"
+                                type="date"
+                                value={wDate}
+                                onChange={(e) => setWDate(e.target.value)}
+                                required
+                                className="w-full h-11 px-3.5 rounded-xl border border-[#d6ded8] bg-white text-sm font-mono text-[#111815] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/15"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div
+                              className={
+                                selectedAdminWorkType?.metricKind &&
+                                selectedAdminWorkType.metricKind !== 'general'
+                                  ? 'md:col-span-2'
+                                  : 'md:col-span-2'
+                              }
+                            >
+                              <label
+                                htmlFor="admin-work-title"
+                                className="block text-xs font-medium text-[#111815] mb-1.5"
+                              >
+                                Ish sarlavhasi
+                              </label>
+                              <input
+                                id="admin-work-title"
+                                type="text"
+                                value={wTitle}
+                                onChange={(e) => setWTitle(e.target.value)}
+                                placeholder="Masalan: Maktab bog‘iga 40 tup archa ko‘chati ekildi"
+                                required
+                                className="w-full h-11 px-3.5 rounded-xl border border-[#d6ded8] bg-white text-sm text-[#111815] placeholder:text-[#86948c] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/15"
+                              />
+                            </div>
+
+                            {selectedAdminWorkType &&
+                            selectedAdminWorkType.metricKind !== 'general' ? (
+                              <div>
+                                <label
+                                  htmlFor="admin-work-qty"
+                                  className="block text-xs font-medium text-[#111815] mb-1.5"
+                                >
+                                  {selectedAdminWorkType.metricKind === 'trees'
+                                    ? 'Daraxtlar soni (tup)'
+                                    : 'Makulatura (kg)'}
+                                </label>
+                                <input
+                                  id="admin-work-qty"
+                                  type="number"
+                                  min={0}
+                                  max={100000}
+                                  value={wQuantity}
+                                  onChange={(e) => setWQuantity(e.target.value)}
+                                  placeholder={
+                                    selectedAdminWorkType.metricKind === 'trees'
+                                      ? 'Masalan: 40'
+                                      : 'Masalan: 120'
+                                  }
+                                  className="w-full h-11 px-3.5 rounded-xl border border-[#d6ded8] bg-white text-sm font-mono text-[#111815] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/15"
+                                />
+                              </div>
+                            ) : (
+                              <div>
+                                <label
+                                  htmlFor="admin-work-status"
+                                  className="block text-xs font-medium text-[#111815] mb-1.5"
+                                >
+                                  Joylash holati
+                                </label>
+                                <select
+                                  id="admin-work-status"
+                                  value={wStatus}
+                                  onChange={(e) =>
+                                    setWStatus(e.target.value as 'approved' | 'pending')
+                                  }
+                                  className="w-full h-11 px-3.5 rounded-xl border border-[#d6ded8] bg-white text-sm text-[#111815] focus:outline-none focus:border-[#15803d]"
+                                >
+                                  <option value="approved">
+                                    Tasdiqlangan (darhol saytga chiqarish)
+                                  </option>
+                                  <option value="pending">Kutilmoqda (qoralama)</option>
+                                </select>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* 1-6 Photos Upload Area */}
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5">
+                              <label className="text-xs font-medium text-[#111815]">
+                                Rasmlar (1–6 ta · JPG, PNG, WebP · har biri 5 MB gacha)
+                              </label>
+                              <span className="text-xs font-mono font-semibold text-[#15803d] tabular-nums">
+                                {wFiles.length} / {MAX_WORK_IMAGES}
+                              </span>
+                            </div>
+
+                            {wFiles.length < MAX_WORK_IMAGES && (
+                              <label className="flex flex-col items-center justify-center border border-dashed border-[#c7d3cb] hover:border-[#15803d] rounded-xl p-5 bg-[#fafbfa] cursor-pointer transition-colors">
+                                <DuotoneIcon name="step-upload" className="w-7 h-7 mb-1.5" />
+                                <span className="text-sm font-medium text-[#111815]">
+                                  Maktab rasmlarini tanlang (6 tagacha)
+                                </span>
+                                <span className="text-xs text-[#526059] mt-0.5">
+                                  Bir nechta rasmni birdan belgilashingiz mumkin
+                                </span>
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  multiple
+                                  onChange={handleAdminWorkFilesChange}
+                                  className="hidden"
+                                />
+                              </label>
+                            )}
+
+                            {wPreviews.length > 0 && (
+                              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mt-3">
+                                {wPreviews.map((url, idx) => (
+                                  <div
+                                    key={url}
+                                    className="relative aspect-[4/3] rounded-xl overflow-hidden border border-[#e4e9e5] bg-[#f7f8f7]"
+                                  >
+                                    <img
+                                      src={url}
+                                      alt={`Yuklanayotgan rasm ${idx + 1}`}
+                                      className="w-full h-full object-cover"
+                                    />
+                                    <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#111815]/75 text-white font-mono text-[10px]">
+                                      #{idx + 1}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeAdminWorkFile(idx)}
+                                      aria-label="Rasmni olib tashlash"
+                                      className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-[#111815]/80 text-white flex items-center justify-center hover:bg-[#111815] cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Caption / Izoh underneath photos */}
+                          <div>
+                            <label
+                              htmlFor="admin-work-desc"
+                              className="block text-xs font-medium text-[#111815] mb-1.5"
+                            >
+                              Izoh (rasmlar pastida ko‘rinadi)
+                            </label>
+                            <textarea
+                              id="admin-work-desc"
+                              rows={3}
+                              value={wDescription}
+                              onChange={(e) => setWDescription(e.target.value)}
+                              placeholder="Tadbir haqida qisqacha izoh yozing: nima ish bajarildi, nechta o‘quvchi qatnashdi..."
+                              required
+                              className="w-full p-3.5 rounded-xl border border-[#d6ded8] bg-white text-sm text-[#111815] placeholder:text-[#86948c] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/15"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#eef1ef]">
+                            {selectedAdminWorkType &&
+                            selectedAdminWorkType.metricKind !== 'general' ? (
+                              <select
+                                value={wStatus}
+                                onChange={(e) =>
+                                  setWStatus(e.target.value as 'approved' | 'pending')
+                                }
+                                aria-label="Joylash holati"
+                                className="h-10 px-3 rounded-xl border border-[#d6ded8] bg-white text-xs font-medium text-[#111815]"
+                              >
+                                <option value="approved">
+                                  Tasdiqlangan (darhol saytga chiqarish)
+                                </option>
+                                <option value="pending">Kutilmoqda (qoralama)</option>
+                              </select>
+                            ) : (
+                              <span className="text-xs text-[#526059]">
+                                Tasdiqlangan ishlar darhol bosh sahifada va reytingda chiqadi
+                              </span>
+                            )}
+
+                            <div className="flex items-center gap-2.5 ml-auto">
+                              <button
+                                type="button"
+                                onClick={() => setWorkFormOpen(false)}
+                                className="h-10 px-4 rounded-xl border border-[#dce3de] text-xs font-medium text-[#111815] cursor-pointer"
+                              >
+                                Bekor qilish
+                              </button>
+                              <motion.button
+                                type="submit"
+                                whileTap={{ scale: 0.98 }}
+                                className="h-10 px-5 rounded-xl bg-[#15803d] hover:bg-[#166534] text-white text-xs font-medium cursor-pointer"
+                              >
+                                {wStatus === 'approved' ? 'Saytga joylash' : 'Saqlash'}
+                              </motion.button>
+                            </div>
+                          </div>
+                        </form>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
                   {worksList.length === 0 ? (
-                    <div className="bg-white rounded-2xl border border-[#e4e9e5] py-14 text-center text-sm text-[#526059]">
-                      Tanlangan holat bo‘yicha ishlar topilmadi.
+                    <div className="bg-white rounded-2xl border border-[#e4e9e5] py-14 text-center space-y-3">
+                      <p className="text-sm text-[#526059]">
+                        Tanlangan holat bo‘yicha ishlar topilmadi.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={openNewWorkForm}
+                        className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#15803d] text-white text-xs font-medium cursor-pointer"
+                      >
+                        <ImagePlus className="w-4 h-4" />
+                        <span>Yangi ish joylash</span>
+                      </button>
                     </div>
                   ) : (
                     <div className="space-y-4">
@@ -830,16 +1347,17 @@ export function AdminPage() {
                                 </span>
                                 <span>·</span>
                                 <span>{formatUzDate(work.workDate)}</span>
+                                <span>·</span>
+                                <span className="font-mono tabular-nums">
+                                  {work.images.length} ta rasm
+                                </span>
                               </div>
                               <h3 className="font-display text-lg font-bold text-[#111815]">
                                 {work.title}
                               </h3>
-                              <p className="text-sm text-[#526059] mt-1.5 leading-relaxed">
-                                {work.description}
-                              </p>
                             </div>
 
-                            <div className="shrink-0">
+                            <div className="flex items-center gap-3 shrink-0">
                               {work.status === 'approved' && (
                                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803d]">
                                   <CheckCircle2 className="w-4 h-4" /> Tasdiqlangan
@@ -850,11 +1368,38 @@ export function AdminPage() {
                                   <XCircle className="w-4 h-4" /> Rad etilgan
                                 </span>
                               )}
+                              {confirmDeleteWorkId === work.id ? (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteAdminWork(work.id)}
+                                    className="h-8 px-2.5 rounded-lg bg-[#dc2626] text-white text-xs font-medium cursor-pointer"
+                                  >
+                                    O‘chirish
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteWorkId(null)}
+                                    className="h-8 px-2 rounded-lg border border-[#dce3de] text-xs text-[#526059] cursor-pointer"
+                                  >
+                                    Bekor
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteWorkId(work.id)}
+                                  title="Ishni o‘chirish"
+                                  className="p-1.5 rounded-lg text-[#6d7c74] hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
                             </div>
                           </div>
 
                           {work.images.length > 0 && (
-                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
                               {work.images.map((img) => (
                                 <button
                                   key={img.id}
@@ -871,6 +1416,11 @@ export function AdminPage() {
                               ))}
                             </div>
                           )}
+
+                          {/* Description / Izoh underneath the photos */}
+                          <p className="text-sm text-[#3a4640] leading-relaxed bg-[#fafbfa] rounded-xl border border-[#eef1ef] px-4 py-3">
+                            {work.description}
+                          </p>
 
                           {work.status === 'rejected' && work.rejectReason && (
                             <div className="rounded-xl bg-[#fef2f2] border border-[#fecaca] px-4 py-2.5 text-xs text-[#991b1b]">

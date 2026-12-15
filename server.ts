@@ -21,11 +21,13 @@ import {
 } from './src/db/queries.ts';
 import { admins, schools, workImages, works, workTypes } from './src/db/schema.ts';
 import {
+  MAX_WORK_IMAGES,
   resolveSafeUploadPath,
   saveValidatedImage,
   uploadMiddleware,
 } from './src/lib/uploads.ts';
 import {
+  adminCreateWorkSchema,
   adminLoginSchema,
   adminSetupSchema,
   createSchoolSchema,
@@ -216,12 +218,12 @@ app.post(
   requireCsrfProtection,
   requireSchoolAuth,
   (req: Request, res: Response, next: NextFunction) => {
-    uploadMiddleware.array('images', 5)(req, res, (err) => {
+    uploadMiddleware.array('images', MAX_WORK_IMAGES)(req, res, (err) => {
       if (err) {
         const msg =
           err instanceof Error
             ? err.message
-            : 'Rasm yuklashda xatolik (maksimal 5 ta, har biri 5 MB gacha JPG/PNG/WebP).';
+            : `Rasm yuklashda xatolik (maksimal ${MAX_WORK_IMAGES} ta, har biri 5 MB gacha JPG/PNG/WebP).`;
         res.status(400).json({ error: msg });
         return;
       }
@@ -236,8 +238,10 @@ app.post(
     }
 
     const files = (req.files as Express.Multer.File[] | undefined) || [];
-    if (files.length < 1 || files.length > 5) {
-      res.status(400).json({ error: 'Kamida 1 ta, ko‘pi bilan 5 ta rasm yuklash shart.' });
+    if (files.length < 1 || files.length > MAX_WORK_IMAGES) {
+      res.status(400).json({
+        error: `Kamida 1 ta, ko‘pi bilan ${MAX_WORK_IMAGES} ta rasm yuklash shart.`,
+      });
       return;
     }
 
@@ -300,7 +304,7 @@ app.put(
   requireCsrfProtection,
   requireSchoolAuth,
   (req: Request, res: Response, next: NextFunction) => {
-    uploadMiddleware.array('images', 5)(req, res, (err) => {
+    uploadMiddleware.array('images', MAX_WORK_IMAGES)(req, res, (err) => {
       if (err) {
         res.status(400).json({ error: err instanceof Error ? err.message : 'Rasm xatoligi.' });
         return;
@@ -837,6 +841,159 @@ app.get('/api/admin/works', requireAdminAuth, async (req: AuthedRequest, res: Re
   }
 });
 
+app.post(
+  '/api/admin/works',
+  requireCsrfProtection,
+  requireAdminAuth,
+  (req: Request, res: Response, next: NextFunction) => {
+    uploadMiddleware.array('images', MAX_WORK_IMAGES)(req, res, (err) => {
+      if (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : `Rasm yuklashda xatolik (maksimal ${MAX_WORK_IMAGES} ta, har biri 5 MB gacha JPG/PNG/WebP).`;
+        res.status(400).json({ error: msg });
+        return;
+      }
+      next();
+    });
+  },
+  async (req: AuthedRequest, res: Response) => {
+    const parsed = adminCreateWorkSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Ma’lumotlar noto‘g‘ri.' });
+      return;
+    }
+
+    const files = (req.files as Express.Multer.File[] | undefined) || [];
+    if (files.length < 1 || files.length > MAX_WORK_IMAGES) {
+      res.status(400).json({
+        error: `Kamida 1 ta, ko‘pi bilan ${MAX_WORK_IMAGES} ta rasm yuklash shart.`,
+      });
+      return;
+    }
+
+    try {
+      const [[schoolRow], [typeRow]] = await Promise.all([
+        db.select().from(schools).where(eq(schools.id, parsed.data.schoolId)).limit(1),
+        db.select().from(workTypes).where(eq(workTypes.id, parsed.data.typeId)).limit(1),
+      ]);
+
+      if (!schoolRow) {
+        res.status(404).json({ error: 'Tanlangan maktab topilmadi.' });
+        return;
+      }
+      if (!typeRow) {
+        res.status(404).json({ error: 'Tanlangan ish turi topilmadi.' });
+        return;
+      }
+
+      const savedUrls: string[] = [];
+      for (const file of files) {
+        savedUrls.push(await saveValidatedImage(file));
+      }
+
+      const [created] = await db
+        .insert(works)
+        .values({
+          schoolId: schoolRow.id,
+          typeId: typeRow.id,
+          title: parsed.data.title,
+          description: parsed.data.description,
+          workDate: parsed.data.workDate,
+          quantity: parsed.data.quantity ?? 0,
+          status: parsed.data.status,
+        })
+        .returning();
+
+      const insertedImages = await db
+        .insert(workImages)
+        .values(
+          savedUrls.map((imageUrl) => ({
+            workId: created.id,
+            imageUrl,
+          })),
+        )
+        .returning({ id: workImages.id, imageUrl: workImages.imageUrl });
+
+      await logActivity(
+        req.admin!.login,
+        parsed.data.status === 'approved' ? 'Admin ish joyladi' : 'Admin ish qo‘shdi (kutilmoqda)',
+        `${schoolRow.number}-maktab — ${parsed.data.title} (${savedUrls.length} ta rasm)`,
+      );
+
+      res.status(201).json({
+        work: {
+          id: created.id,
+          schoolId: schoolRow.id,
+          schoolName: schoolRow.name,
+          schoolNumber: schoolRow.number,
+          typeId: typeRow.id,
+          typeName: typeRow.name,
+          typeIcon: typeRow.icon,
+          typePoints: typeRow.points,
+          title: created.title,
+          description: created.description,
+          workDate: created.workDate,
+          quantity: created.quantity,
+          status: created.status,
+          rejectReason: created.rejectReason,
+          createdAt: created.createdAt.toISOString(),
+          images: insertedImages,
+        },
+      });
+    } catch (error) {
+      console.error('Admin create work failed:', error);
+      res.status(400).json({
+        error: error instanceof Error ? error.message : 'Ishni joylashda xatolik yuz berdi.',
+      });
+    }
+  },
+);
+
+app.delete(
+  '/api/admin/works/:id',
+  requireCsrfProtection,
+  requireAdminAuth,
+  async (req: AuthedRequest, res: Response) => {
+    const id = Number(req.params['id']);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: "Noto'g'ri ish identifikatori." });
+      return;
+    }
+
+    try {
+      const [existing] = await db
+        .select({
+          id: works.id,
+          title: works.title,
+          schoolNumber: schools.number,
+        })
+        .from(works)
+        .innerJoin(schools, eq(works.schoolId, schools.id))
+        .where(eq(works.id, id))
+        .limit(1);
+
+      if (!existing) {
+        res.status(404).json({ error: 'Ish topilmadi.' });
+        return;
+      }
+
+      await db.delete(works).where(eq(works.id, id));
+      await logActivity(
+        req.admin!.login,
+        'Ish o‘chirildi',
+        `${existing.schoolNumber}-maktab — ${existing.title}`,
+      );
+
+      res.json({ ok: true, id });
+    } catch (error) {
+      console.error('Admin delete work failed:', error);
+      res.status(500).json({ error: "Ishni o'chirishda xatolik yuz berdi." });
+    }
+  },
+);
+
 app.patch(
   '/api/admin/works/:id/moderate',
   requireCsrfProtection,
@@ -858,9 +1015,14 @@ app.patch(
       const [existing] = await db
         .select({
           id: works.id,
-          title: works.title,
+          schoolId: works.schoolId,
+          schoolName: schools.name,
           schoolNumber: schools.number,
+          typeId: works.typeId,
+          typeName: workTypes.name,
+          typeIcon: workTypes.icon,
           typePoints: workTypes.points,
+          title: works.title,
         })
         .from(works)
         .innerJoin(schools, eq(works.schoolId, schools.id))
@@ -882,6 +1044,11 @@ app.patch(
         .where(eq(works.id, id))
         .returning();
 
+      const imgs = await db
+        .select({ id: workImages.id, imageUrl: workImages.imageUrl })
+        .from(workImages)
+        .where(eq(workImages.workId, id));
+
       await logActivity(
         req.admin!.login,
         parsed.data.status === 'approved' ? 'Ish tasdiqlandi' : 'Ish rad etildi',
@@ -890,7 +1057,26 @@ app.patch(
         }`.trim(),
       );
 
-      res.json({ work: updated });
+      res.json({
+        work: {
+          id: updated.id,
+          schoolId: existing.schoolId,
+          schoolName: existing.schoolName,
+          schoolNumber: existing.schoolNumber,
+          typeId: existing.typeId,
+          typeName: existing.typeName,
+          typeIcon: existing.typeIcon,
+          typePoints: existing.typePoints,
+          title: updated.title,
+          description: updated.description,
+          workDate: updated.workDate,
+          quantity: updated.quantity,
+          status: updated.status,
+          rejectReason: updated.rejectReason,
+          createdAt: updated.createdAt.toISOString(),
+          images: imgs,
+        },
+      });
     } catch (error) {
       console.error('Moderate work failed:', error);
       res.status(500).json({ error: 'Moderatsiya amalini bajarishda xatolik.' });

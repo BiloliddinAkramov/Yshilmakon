@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { SITE_CONFIG } from '../config/site.ts';
 import { apiRequest, formatNumber, formatUzDate } from '../lib/api.ts';
+import { subscribeApprovedEcoWorks } from '../lib/firebase.ts';
 import type { EcoWork, PublicOverviewResponse } from '../types/index.ts';
 import { AnimatedCounter } from '../components/AnimatedCounter.tsx';
 import {
@@ -48,7 +49,7 @@ const STEPS = [
     num: '02',
     icon: 'step-upload' as const,
     title: 'Ekologik ishlarni yuklang',
-    desc: 'Daraxt ekish, makulatura topshirish, obodonlashtirish yoki ekologik darslarni 1–5 ta haqiqiy foto dalil bilan kabinetga qo‘shing.',
+    desc: 'Daraxt ekish, makulatura topshirish, obodonlashtirish yoki ekologik darslarni 1–6 ta haqiqiy foto dalil bilan kabinetga qo‘shing.',
   },
   {
     num: '03',
@@ -70,6 +71,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
   const [rankingTab, setRankingTab] = useState<'monthly' | 'overall'>('overall');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedWork, setSelectedWork] = useState<EcoWork | null>(null);
+  const [firestoreWorks, setFirestoreWorks] = useState<EcoWork[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -91,6 +93,37 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let unsubscribe: (() => void) | null = null;
+    try {
+      unsubscribe = subscribeApprovedEcoWorks((items) => {
+        setFirestoreWorks(items);
+      });
+    } catch {
+      // Firestore optional live sync — public API remains authoritative
+    }
+    return () => {
+      if (unsubscribe) unsubscribe();
+    };
+  }, []);
+
+  const mergedRecentWorks = useMemo(() => {
+    const base = data?.recentWorks ?? [];
+    if (firestoreWorks.length === 0) return base;
+    const byId = new Map<number, EcoWork>();
+    for (const w of base) {
+      byId.set(w.id, w);
+    }
+    for (const fw of firestoreWorks) {
+      if (!byId.has(fw.id)) {
+        byId.set(fw.id, fw);
+      }
+    }
+    return Array.from(byId.values())
+      .sort((a, b) => (b.workDate > a.workDate ? 1 : b.workDate < a.workDate ? -1 : b.id - a.id))
+      .slice(0, 12);
+  }, [data, firestoreWorks]);
 
   const currentRankings = useMemo(() => {
     if (!data) return [];
@@ -562,7 +595,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                   </div>
                 ))}
               </div>
-            ) : !data || data.recentWorks.length === 0 ? (
+            ) : mergedRecentWorks.length === 0 ? (
               <div className="rounded-2xl border border-[#e4e9e5] bg-[#f7f8f7] py-14 px-6 text-center">
                 <p className="text-sm text-[#526059]">Hozircha tasdiqlangan ishlar mavjud emas.</p>
               </div>
@@ -571,7 +604,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                 stagger={0.06}
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
               >
-                {data.recentWorks.map((work) => (
+                {mergedRecentWorks.map((work) => (
                   <StaggerItem key={work.id}>
                     <TactileCard
                       onClick={() => setSelectedWork(work)}
@@ -585,6 +618,22 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                           className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
                         />
                       </div>
+                      {work.images.length > 1 && (
+                        <div className="grid grid-cols-5 gap-1 p-1.5 bg-[#f7f8f7] border-t border-[#eef1ef]">
+                          {work.images.slice(1, 6).map((img, idx) => (
+                            <div
+                              key={img.id || idx}
+                              className="aspect-[4/3] rounded overflow-hidden bg-[#eef1ef]"
+                            >
+                              <EcoImage
+                                src={img.imageUrl}
+                                alt={`${work.title} ${idx + 2}`}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#526059] mb-2">
@@ -594,15 +643,26 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>{formatUzDate(work.workDate)}</span>
+                            {work.images.length > 1 && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono tabular-nums">
+                                  {work.images.length} rasm
+                                </span>
+                              </>
+                            )}
                           </div>
                           <h3 className="font-display text-base font-bold text-[#111815] leading-snug group-hover:text-[#15803d] transition-colors line-clamp-2">
                             {work.title}
                           </h3>
+                          <p className="text-xs sm:text-[13px] text-[#526059] leading-relaxed line-clamp-2 mt-2">
+                            {work.description}
+                          </p>
                         </div>
 
                         <div className="pt-3 border-t border-[#eef1ef] flex items-center justify-between gap-2 text-xs text-[#526059]">
-                          <span className="font-medium text-[#111815] truncate">
-                            {work.schoolNumber}-maktab
+                          <span className="font-medium text-[#111815] truncate" title={work.schoolName}>
+                            {work.schoolName}
                           </span>
                           <span className="font-mono font-semibold text-[#15803d] shrink-0 tabular-nums">
                             +{work.typePoints} ball

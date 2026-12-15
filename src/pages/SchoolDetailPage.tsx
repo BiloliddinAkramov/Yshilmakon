@@ -212,6 +212,22 @@ export function SchoolDetailPage({ onOpenCodeModal }: SchoolDetailPageProps) {
                             className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
                           />
                         </div>
+                        {work.images.length > 1 && (
+                          <div className="grid grid-cols-5 gap-1 p-1.5 bg-[#f7f8f7] border-t border-[#eef1ef]">
+                            {work.images.slice(1, 6).map((img, idx) => (
+                              <div
+                                key={img.id || idx}
+                                className="aspect-[4/3] rounded overflow-hidden bg-[#eef1ef]"
+                              >
+                                <EcoImage
+                                  src={img.imageUrl}
+                                  alt={`${work.title} ${idx + 2}`}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
                         <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#526059] mb-2">
@@ -225,6 +241,9 @@ export function SchoolDetailPage({ onOpenCodeModal }: SchoolDetailPageProps) {
                             <h3 className="font-display text-base font-bold text-[#111815] leading-snug group-hover:text-[#15803d] transition-colors line-clamp-2">
                               {work.title}
                             </h3>
+                            <p className="text-xs sm:text-[13px] text-[#526059] leading-relaxed line-clamp-2 mt-2">
+                              {work.description}
+                            </p>
                           </div>
                           <div className="pt-3 border-t border-[#eef1ef] flex items-center justify-between text-xs text-[#526059]">
                             <span>{work.images.length} ta rasm</span>
