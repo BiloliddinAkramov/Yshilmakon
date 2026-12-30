@@ -244,9 +244,25 @@ export function AdminPage() {
       setAuthenticated(true);
     } catch (err) {
       setFirebaseAdminToken(null);
-      setAuthError(
-        err instanceof Error ? err.message : 'Google orqali admin kirishi tasdiqlanmadi.',
-      );
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Ushbu domen (${window.location.hostname}) Firebase ruxsat etilgan domenlariga qo‘shilmagan. Firebase Console -> Authentication -> Settings -> Authorized domains bo‘limiga qo‘shing.`,
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Brauzer Google kirish oynasini (popup) blokladi. Iltimos, popup’ga ruxsat berib qayta bosing.',
+        );
+      } else if (code === 'auth/popup-closed-by-user') {
+        setAuthError('Google kirish oynasi yopildi. Qayta urinib ko‘ring.');
+      } else {
+        setAuthError(
+          err instanceof Error ? err.message : 'Google orqali admin kirishi tasdiqlanmadi.',
+        );
+      }
     } finally {
       setAuthSubmitting(false);
     }
@@ -644,7 +660,7 @@ export function AdminPage() {
                 type="text"
                 value={loginInput}
                 onChange={(e) => setLoginInput(e.target.value)}
-                placeholder="admin"
+                placeholder="biloliddin0220"
                 required
                 autoComplete="username"
                 className="w-full h-11 px-3.5 rounded-xl border border-[#d6ded8] bg-white text-sm text-[#111815] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/15"

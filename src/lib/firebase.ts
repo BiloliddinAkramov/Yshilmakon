@@ -1,5 +1,12 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -25,6 +32,10 @@ export const auth = getAuth(app);
 export const googleAuthProvider = new GoogleAuthProvider();
 
 export const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
+export const signInWithAdminEmail = (email: string, password: string) =>
+  signInWithEmailAndPassword(auth, email, password);
+export const sendAdminEmailVerification = () =>
+  auth.currentUser ? sendEmailVerification(auth.currentUser) : Promise.resolve();
 export const logOutFirebase = () => signOut(auth);
 
 export enum OperationType {
@@ -94,7 +105,7 @@ if (typeof window !== 'undefined') {
 }
 
 const VALID_IMAGE_URL_RE =
-  /^(\/uploads\/[a-zA-Z0-9._-]+|\/src\/assets\/images\/[a-zA-Z0-9._-]+|https:\/\/[^\s]+)$/;
+  /^(\/uploads\/[a-zA-Z0-9._-]+|\/assets\/[a-zA-Z0-9._-]+|\/src\/assets\/images\/[a-zA-Z0-9._-]+|https:\/\/[^\s]+)$/;
 const WORK_DATE_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
 function sanitizeImageUrls(urls: string[]): string[] {

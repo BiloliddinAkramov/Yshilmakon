@@ -45,6 +45,7 @@ service cloud.firestore {
     function isValidImageUrl(url) {
       return url is string && url.size() >= 5 && url.size() <= 500 &&
         (url.matches('^/uploads/[a-zA-Z0-9._\\-]+$') ||
+         url.matches('^/assets/[a-zA-Z0-9._\\-]+$') ||
          url.matches('^/src/assets/images/[a-zA-Z0-9._\\-]+$') ||
          url.matches('^https://[^\\s]+$'));
     }

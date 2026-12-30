@@ -124,7 +124,7 @@ export function CodeLoginModal({ isOpen, onClose }: CodeLoginModalProps) {
                   type="text"
                   value={accessCode}
                   onChange={(e) => setAccessCode(e.target.value.toUpperCase())}
-                  placeholder="Masalan: EKO-103A"
+                  placeholder="Masalan: QUVA-021"
                   autoComplete="off"
                   className="w-full h-12 px-4 rounded-xl border border-[#d6ded8] bg-white font-mono text-base tracking-wider uppercase text-[#111815] placeholder:text-[#9aa69f] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/15 transition-colors"
                 />

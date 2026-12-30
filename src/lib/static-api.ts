@@ -17,6 +17,8 @@ import {
   OperationType,
   handleFirestoreError,
   removeEcoWorkFromFirestore,
+  sendAdminEmailVerification,
+  signInWithAdminEmail,
   syncEcoWorkToFirestore,
 } from './firebase.ts';
 import type {
@@ -30,10 +32,6 @@ import type {
   WorkType,
 } from '../types/index.ts';
 import imgTreePlanting from '../assets/images/work_tree_planting_1796978229918.jpg';
-import imgPaperRecycling from '../assets/images/work_paper_recycling_1796978245882.jpg';
-import imgCourtyardGarden from '../assets/images/work_courtyard_garden_1796978232541.jpg';
-import imgCleanupAction from '../assets/images/work_cleanup_action_1796978252174.jpg';
-import imgEcoLesson from '../assets/images/work_eco_lesson_1796978230833.jpg';
 
 const ADMIN_EMAIL = 'biloliddinakramov85@gmail.com';
 const UZ_MONTHS = [
@@ -79,271 +77,76 @@ interface StoredSchool {
 const DEFAULT_SCHOOLS: StoredSchool[] = [
   {
     id: 1,
-    name: '103-sonli umumiy o‘rta ta’lim maktabi',
-    number: '103',
-    address: 'Farg‘ona viloyati, Toshloq tumani, Mustaqillik MFY, 18-uy',
+    name: 'Quva tumani 21-maktab',
+    number: '21',
+    address: 'Farg‘ona viloyati, Quva tumani',
     logoUrl: null,
-    accessCode: 'EKO-103A',
+    accessCode: 'QUVA-021',
     isActive: true,
-    createdAt: '2026-11-01T08:00:00.000Z',
+    createdAt: '2026-12-29T08:00:00.000Z',
   },
   {
     id: 2,
-    name: '164-sonli ixtisoslashtirilgan davlat maktabi',
-    number: '164',
-    address: 'Farg‘ona viloyati, Toshloq tumani, Zarkent MFY, 44-uy',
+    name: 'Quva tumani 56-maktab',
+    number: '56',
+    address: 'Farg‘ona viloyati, Quva tumani',
     logoUrl: null,
-    accessCode: 'EKO-164B',
+    accessCode: 'QUVA-056',
     isActive: true,
-    createdAt: '2026-11-01T08:00:00.000Z',
+    createdAt: '2026-12-29T08:00:00.000Z',
   },
   {
     id: 3,
-    name: '188-sonli umumiy o‘rta ta’lim maktabi',
-    number: '188',
-    address: 'Farg‘ona viloyati, Toshloq tumani, Sadda MFY, 9-uy',
+    name: 'Quva tumani 15-maktab',
+    number: '15',
+    address: 'Farg‘ona viloyati, Quva tumani',
     logoUrl: null,
-    accessCode: 'EKO-188C',
+    accessCode: 'QUVA-015',
     isActive: true,
-    createdAt: '2026-11-01T08:00:00.000Z',
+    createdAt: '2026-12-29T08:00:00.000Z',
   },
   {
     id: 4,
-    name: '217-sonli umumiy o‘rta ta’lim maktabi',
-    number: '217',
-    address: 'Farg‘ona viloyati, Toshloq tumani, Qumariq MFY, 25-uy',
+    name: 'Quva tumani 29-maktab',
+    number: '29',
+    address: 'Farg‘ona viloyati, Quva tumani',
     logoUrl: null,
-    accessCode: 'EKO-217D',
+    accessCode: 'QUVA-029',
     isActive: true,
-    createdAt: '2026-11-01T08:00:00.000Z',
-  },
-  {
-    id: 5,
-    name: '90-sonli umumiy o‘rta ta’lim maktabi',
-    number: '90',
-    address: 'Farg‘ona viloyati, Toshloq tumani, Navbahor MFY, 14-uy',
-    logoUrl: null,
-    accessCode: 'EKO-090E',
-    isActive: true,
-    createdAt: '2026-11-01T08:00:00.000Z',
+    createdAt: '2026-12-29T08:00:00.000Z',
   },
 ];
 
-const DEFAULT_WORKS: EcoWork[] = [
-  {
-    id: 1,
-    schoolId: 1,
-    schoolName: DEFAULT_SCHOOLS[0].name,
-    schoolNumber: '103',
-    schoolLogoUrl: null,
-    typeId: 1,
-    typeName: 'Daraxt ekish',
-    typeIcon: 'tree-pine',
-    typePoints: 10,
-    typeMetricKind: 'trees',
-    title: '“Yashil makon” kuzgi ko‘chat ekish hasharida 85 tup chinor ekildi',
-    description:
-      '8–11-sinf o‘quvchilari hamda biologiya o‘qituvchilari ishtirokida maktab bog‘i va yo‘lak bo‘ylariga 85 tup manzarali ko‘chat o‘tqazilib, tomchilatib sug‘orish tizimi yo‘lga qo‘yildi.',
-    workDate: '2026-12-09',
-    quantity: 85,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-12-09T10:00:00.000Z',
-    images: [{ id: 1, imageUrl: imgTreePlanting }],
-  },
-  {
-    id: 2,
-    schoolId: 2,
-    schoolName: DEFAULT_SCHOOLS[1].name,
-    schoolNumber: '164',
-    schoolLogoUrl: null,
-    typeId: 2,
-    typeName: "Makulatura yig'ish",
-    typeIcon: 'recycle',
-    typePoints: 8,
-    typeMetricKind: 'paper',
-    title: '“Qog‘ozga ikkinchi hayot” makulatura yig‘ish haftaligi',
-    description:
-      'Barcha sinflar o‘rtasida o‘tkazilgan ekologik musobaqa natijasida 420 kg eski daftar, gazeta va karton qutilar yig‘ilib, qayta ishlash korxonasiga topshirildi.',
-    workDate: '2026-12-08',
-    quantity: 420,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-12-08T10:00:00.000Z',
-    images: [{ id: 2, imageUrl: imgPaperRecycling }],
-  },
-  {
-    id: 3,
-    schoolId: 3,
-    schoolName: DEFAULT_SCHOOLS[2].name,
-    schoolNumber: '188',
-    schoolLogoUrl: null,
-    typeId: 3,
-    typeName: 'Maktab hovlisini obodonlashtirish',
-    typeIcon: 'flower-2',
-    typePoints: 7,
-    typeMetricKind: 'general',
-    title: 'Maktab markaziy hovlisida yangi gulzor va yashil dam olish hududi',
-    description:
-      'O‘quvchilar va ota-onalar ko‘magida maktab hovlisidagi 180 kv.m maydon obodonlashtirilib, ko‘p yillik gullar va butalar ekildi.',
-    workDate: '2026-12-07',
-    quantity: 1,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-12-07T10:00:00.000Z',
-    images: [{ id: 3, imageUrl: imgCourtyardGarden }],
-  },
-  {
-    id: 4,
-    schoolId: 1,
-    schoolName: DEFAULT_SCHOOLS[0].name,
-    schoolNumber: '103',
-    schoolLogoUrl: null,
-    typeId: 2,
-    typeName: "Makulatura yig'ish",
-    typeIcon: 'recycle',
-    typePoints: 8,
-    typeMetricKind: 'paper',
-    title: 'Dekabr oyi makulatura topshirish aksiyasi',
-    description:
-      'Boshlang‘ich sinf o‘quvchilari tomonidan 310 kg ikkilamchi qog‘oz xomashyosi saralab yig‘ildi va qayta ishlashga yuborildi.',
-    workDate: '2026-12-05',
-    quantity: 310,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-12-05T10:00:00.000Z',
-    images: [{ id: 4, imageUrl: imgPaperRecycling }],
-  },
-  {
-    id: 5,
-    schoolId: 4,
-    schoolName: DEFAULT_SCHOOLS[3].name,
-    schoolNumber: '217',
-    schoolLogoUrl: null,
-    typeId: 4,
-    typeName: 'Tozalash aksiyasi',
-    typeIcon: 'wind',
-    typePoints: 6,
-    typeMetricKind: 'general',
-    title: 'Maktab atrofidagi xiyobon va piyodalar yo‘lagini tozalash aksiyasi',
-    description:
-      '“Toza hudud — sog‘lom avlod” shiori ostida 9-sinf ko‘ngillilari tomonidan 1,2 km uzunlikdagi yashil hudud xazon va chiqindilardan tozalandi.',
-    workDate: '2026-12-04',
-    quantity: 1,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-12-04T10:00:00.000Z',
-    images: [{ id: 5, imageUrl: imgCleanupAction }],
-  },
-  {
-    id: 6,
-    schoolId: 5,
-    schoolName: DEFAULT_SCHOOLS[4].name,
-    schoolNumber: '90',
-    schoolLogoUrl: null,
-    typeId: 5,
-    typeName: 'Ekologik dars/tadbir',
-    typeIcon: 'book-open',
-    typePoints: 5,
-    typeMetricKind: 'general',
-    title: '“Suv va tabiatni asraylik” ochiq ekologik laboratoriya darsi',
-    description:
-      '6-sinf o‘quvchilari uchun amaliy botanika va suv tejamkorligi bo‘yicha ochiq mashg‘ulot o‘tkazildi, sinf xonalarida yashil burchak tashkil etildi.',
-    workDate: '2026-12-02',
-    quantity: 1,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-12-02T10:00:00.000Z',
-    images: [{ id: 6, imageUrl: imgEcoLesson }],
-  },
-  {
-    id: 7,
-    schoolId: 2,
-    schoolName: DEFAULT_SCHOOLS[1].name,
-    schoolNumber: '164',
-    schoolLogoUrl: null,
-    typeId: 1,
-    typeName: 'Daraxt ekish',
-    typeIcon: 'tree-pine',
-    typePoints: 10,
-    typeMetricKind: 'trees',
-    title: 'Maktab sport maydoni atrofida 60 tup mevali daraxt ekish',
-    description:
-      'Kuzgi mavsum doirasida sport maydoni chetiga 60 tup bodom va o‘rik ko‘chatlari ekilib, parvarishlash sinflarga biriktirildi.',
-    workDate: '2026-11-24',
-    quantity: 60,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-11-24T10:00:00.000Z',
-    images: [{ id: 7, imageUrl: imgTreePlanting }],
-  },
-  {
-    id: 8,
-    schoolId: 3,
-    schoolName: DEFAULT_SCHOOLS[2].name,
-    schoolNumber: '188',
-    schoolLogoUrl: null,
-    typeId: 1,
-    typeName: 'Daraxt ekish',
-    typeIcon: 'tree-pine',
-    typePoints: 10,
-    typeMetricKind: 'trees',
-    title: '“Bitiruvchilar bog‘i” loyihasi doirasida 50 tup archa ekildi',
-    description:
-      '11-sinf bitiruvchilari tashabbusi bilan maktab kirish qismida doimiy yashil archazor barpo etildi.',
-    workDate: '2026-11-18',
-    quantity: 50,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-11-18T10:00:00.000Z',
-    images: [{ id: 8, imageUrl: imgTreePlanting }],
-  },
-  {
-    id: 9,
-    schoolId: 4,
-    schoolName: DEFAULT_SCHOOLS[3].name,
-    schoolNumber: '217',
-    schoolLogoUrl: null,
-    typeId: 2,
-    typeName: "Makulatura yig'ish",
-    typeIcon: 'recycle',
-    typePoints: 8,
-    typeMetricKind: 'paper',
-    title: 'Noyabr oyi karton va qog‘oz saralash marafoni',
-    description:
-      'Maktab eko-klubi a’zolari tomonidan 280 kg makulatura yig‘ilib, qayta ishlash punktiga topshirildi.',
-    workDate: '2026-11-15',
-    quantity: 280,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-11-15T10:00:00.000Z',
-    images: [{ id: 9, imageUrl: imgPaperRecycling }],
-  },
-  {
-    id: 10,
-    schoolId: 1,
-    schoolName: DEFAULT_SCHOOLS[0].name,
-    schoolNumber: '103',
-    schoolLogoUrl: null,
-    typeId: 3,
-    typeName: 'Maktab hovlisini obodonlashtirish',
-    typeIcon: 'flower-2',
-    typePoints: 7,
-    typeMetricKind: 'general',
-    title: 'Kuzgi gulzorlarni yangilash va daraxtlarni oqlash tadbiri',
-    description:
-      'Maktab hovlisidagi barcha mevali va manzarali daraxtlar parvarishlandi, yo‘laklar tartibga keltirildi.',
-    workDate: '2026-11-11',
-    quantity: 1,
-    status: 'approved',
-    rejectReason: null,
-    createdAt: '2026-11-11T10:00:00.000Z',
-    images: [{ id: 10, imageUrl: imgCourtyardGarden }],
-  },
-];
+const DEFAULT_WORKS: EcoWork[] = [];
+
+const STATIC_SCHOOL_SESSION_KEY = 'yashil_maktab_static_school_id';
+
+function readStoredStaticSchoolId(): number | null {
+  try {
+    const raw = window.sessionStorage.getItem(STATIC_SCHOOL_SESSION_KEY);
+    const num = Number(raw);
+    return Number.isInteger(num) && num > 0 ? num : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredStaticSchoolId(id: number | null) {
+  activeStaticSchoolId = id;
+  try {
+    if (id) {
+      window.sessionStorage.setItem(STATIC_SCHOOL_SESSION_KEY, String(id));
+    } else {
+      window.sessionStorage.removeItem(STATIC_SCHOOL_SESSION_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 // Session-local state overlays (for school cabinet drafts / offline fallback)
-let activeStaticSchoolId: number | null = null;
+let activeStaticSchoolId: number | null =
+  typeof window !== 'undefined' ? readStoredStaticSchoolId() : null;
 const localExtraWorks: EcoWork[] = [];
 const localDeletedWorkIds = new Set<number>();
 
@@ -632,7 +435,7 @@ export async function handleStaticFallbackRequest<T>(
     if (!found.isActive) {
       throw new Error('Ushbu maktab kabineti vaqtincha bloklangan.');
     }
-    activeStaticSchoolId = found.id;
+    writeStoredStaticSchoolId(found.id);
     return {
       school: {
         id: found.id,
@@ -646,12 +449,15 @@ export async function handleStaticFallbackRequest<T>(
   }
 
   if (method === 'POST' && pathname === '/api/school/logout') {
-    activeStaticSchoolId = null;
+    writeStoredStaticSchoolId(null);
     return { ok: true } as T;
   }
 
   // 5. SCHOOL CABINET ME
   if (method === 'GET' && pathname === '/api/school/me') {
+    if (!activeStaticSchoolId) {
+      activeStaticSchoolId = readStoredStaticSchoolId();
+    }
     if (!activeStaticSchoolId) {
       throw new Error('Maktab kabinetiga kirish uchun tasdiqlash kodini kiriting.');
     }
@@ -705,9 +511,62 @@ export async function handleStaticFallbackRequest<T>(
   }
 
   if (method === 'POST' && pathname === '/api/admin/login') {
-    throw new Error(
-      'Ushbu statik saytda (Netlify) admin paneliga kirish uchun pastdagi “Google hisobi bilan kirish” tugmasidan foydalaning.',
-    );
+    const body = typeof options.body === 'string' ? JSON.parse(options.body) : {};
+    const rawLogin = String(body.login || '').trim();
+    const password = String(body.password || '');
+
+    if (!rawLogin || !password) {
+      throw new Error('Login va parolni kiriting.');
+    }
+
+    const resolvedEmail =
+      rawLogin.toLowerCase() === 'biloliddin0220'
+        ? ADMIN_EMAIL
+        : rawLogin.includes('@')
+          ? rawLogin.toLowerCase()
+          : '';
+
+    if (resolvedEmail !== ADMIN_EMAIL.toLowerCase()) {
+      throw new Error('Login yoki parol noto‘g‘ri.');
+    }
+
+    try {
+      const cred = await signInWithAdminEmail(resolvedEmail, password);
+      if (!cred.user.emailVerified) {
+        await sendAdminEmailVerification().catch(() => {});
+        throw new Error(
+          'Email tasdiqlanmagan. Pochtadagi tasdiqlash havolasini bosing yoki pastdagi “Google hisobi bilan kirish” tugmasidan foydalaning.',
+        );
+      }
+      const idToken = await cred.user.getIdToken();
+      return {
+        admin: { id: 1, login: rawLogin },
+        token: idToken,
+      } as T;
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/operation-not-allowed') {
+        throw new Error(
+          'Firebase’da Email/Password kirishi hali yoqilmagan. Pastdagi “Google hisobi bilan kirish” tugmasini bosing yoki Firebase Console’dan Email/Password’ni yoqing.',
+        );
+      }
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        throw new Error(
+          'Login yoki parol mos kelmadi (yoki Firebase Users bo‘limida parol hali qo‘yilmagan). Pastdagi “Google hisobi bilan kirish” tugmasidan ham kirishingiz mumkin.',
+        );
+      }
+      if (code === 'auth/too-many-requests') {
+        throw new Error('Juda ko‘p urinish bo‘ldi. Birozdan so‘ng qayta urinib ko‘ring.');
+      }
+      throw err instanceof Error ? err : new Error('Kirishda xatolik yuz berdi.');
+    }
   }
 
   if (method === 'POST' && pathname === '/api/admin/logout') {

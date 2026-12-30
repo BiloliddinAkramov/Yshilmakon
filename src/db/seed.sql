@@ -15,10 +15,9 @@ WHERE NOT EXISTS (SELECT 1 FROM work_types LIMIT 1);
 INSERT INTO schools (name, number, address, access_code, is_active)
 SELECT v.name, v.number, v.address, v.access_code, v.is_active
 FROM (VALUES
-  ('103-sonli umumiy o''rta ta''lim maktabi', '103', 'Farg''ona viloyati, Toshloq tumani, Mustaqillik MFY, 18-uy', 'EKO-103A', true),
-  ('164-sonli ixtisoslashtirilgan davlat maktabi', '164', 'Farg''ona viloyati, Toshloq tumani, Zarkent MFY, 44-uy', 'EKO-164B', true),
-  ('188-sonli umumiy o''rta ta''lim maktabi', '188', 'Farg''ona viloyati, Toshloq tumani, Sadda MFY, 9-uy', 'EKO-188C', true),
-  ('217-sonli umumiy o''rta ta''lim maktabi', '217', 'Farg''ona viloyati, Toshloq tumani, Qumariq MFY, 25-uy', 'EKO-217D', true),
-  ('90-sonli umumiy o''rta ta''lim maktabi', '90', 'Farg''ona viloyati, Toshloq tumani, Navbahor MFY, 14-uy', 'EKO-090E', true)
+  ('Quva tumani 21-maktab', '21', 'Farg''ona viloyati, Quva tumani', 'QUVA-021', true),
+  ('Quva tumani 56-maktab', '56', 'Farg''ona viloyati, Quva tumani', 'QUVA-056', true),
+  ('Quva tumani 15-maktab', '15', 'Farg''ona viloyati, Quva tumani', 'QUVA-015', true),
+  ('Quva tumani 29-maktab', '29', 'Farg''ona viloyati, Quva tumani', 'QUVA-029', true)
 ) AS v(name, number, address, access_code, is_active)
 WHERE NOT EXISTS (SELECT 1 FROM schools LIMIT 1);
