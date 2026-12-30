@@ -54,7 +54,7 @@ export function SchoolDetailPage({ onOpenCodeModal }: SchoolDetailPageProps) {
   }, [id]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#111815]">
+    <div className="min-h-screen flex flex-col bg-[#f3f2ed] text-[#111815]">
       <Navbar onStartClick={onOpenCodeModal} />
 
       <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -94,7 +94,7 @@ export function SchoolDetailPage({ onOpenCodeModal }: SchoolDetailPageProps) {
           <>
             {/* School Profile Header */}
             <Reveal>
-              <section className="rounded-2xl border border-[#e4e9e5] bg-[#f7f8f7] p-6 sm:p-8 mb-12">
+              <section className="rounded-2xl border border-[#e4e1d8] bg-white shadow-[0_6px_22px_rgba(17,24,21,0.045)] p-6 sm:p-8 mb-12">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-7 border-b border-[#dfe6e1]">
                   <div className="flex items-start sm:items-center gap-4">
                     <SchoolEmblem
@@ -190,7 +190,7 @@ export function SchoolDetailPage({ onOpenCodeModal }: SchoolDetailPageProps) {
               </Reveal>
 
               {data.works.length === 0 ? (
-                <div className="rounded-2xl border border-[#e4e9e5] bg-[#f7f8f7] py-14 px-6 text-center text-sm text-[#526059]">
+                <div className="rounded-2xl border border-[#e4e1d8] bg-white shadow-[0_4px_16px_rgba(17,24,21,0.04)] py-14 px-6 text-center text-sm text-[#526059]">
                   Ushbu maktabda hozircha tasdiqlangan ekologik ishlar mavjud emas.
                 </div>
               ) : (

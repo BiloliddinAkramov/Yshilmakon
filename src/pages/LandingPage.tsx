@@ -23,11 +23,14 @@ import { EcoImage } from '../components/EcoImage.tsx';
 import {
   EASE_OUT_EXPO,
   HeroParallaxFrame,
+  MagneticButton,
   Reveal,
   SlidingTabs,
+  SpotlightCard,
+  SPRING_SNAPPY,
   StaggerGroup,
   StaggerItem,
-  TactileCard,
+  Tilt3DPreview,
 } from '../components/MotionPrimitives.tsx';
 import { Navbar } from '../components/Navbar.tsx';
 import { SchoolEmblem } from '../components/SchoolEmblem.tsx';
@@ -72,6 +75,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedWork, setSelectedWork] = useState<EcoWork | null>(null);
   const [firestoreWorks, setFirestoreWorks] = useState<EcoWork[]>([]);
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -130,6 +134,10 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
     return rankingTab === 'monthly' ? data.rankings.monthly : data.rankings.overall;
   }, [data, rankingTab]);
 
+  const maxRankingPoints = useMemo(() => {
+    return Math.max(1, ...currentRankings.map((s) => s.points));
+  }, [currentRankings]);
+
   const filteredSchools = useMemo(() => {
     if (!data) return [];
     const q = searchQuery.trim().toLowerCase();
@@ -178,13 +186,25 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#111815]">
+    <div className="min-h-screen flex flex-col bg-[#f3f2ed] text-[#111815]">
       <Navbar onStartClick={onOpenCodeModal} />
 
       <main className="flex-1">
         {/* 2. HERO SECTION */}
-        <section className="border-b border-[#e4e9e5] bg-white overflow-x-clip">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20">
+        <section className="relative border-b border-[#e4e1d8] bg-[#f3f2ed] overflow-x-clip">
+          {/* Subtle architectural dot grid fading into bottom */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-[0.5] dark:opacity-[0.18]"
+            style={{
+              backgroundImage: 'radial-gradient(#c8c5b9 1px, transparent 1px)',
+              backgroundSize: '26px 26px',
+              maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85), rgba(0,0,0,0))',
+              WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.85), rgba(0,0,0,0))',
+            }}
+          />
+
+          <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
               <div className="lg:col-span-6 flex flex-col justify-center">
                 <motion.p
@@ -198,17 +218,17 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                 </motion.p>
 
                 <motion.h1
-                  initial={{ opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.56, delay: 0.07, ease: EASE_OUT_EXPO }}
+                  initial={{ opacity: 0, y: 18, filter: 'blur(4px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  transition={{ duration: 0.6, delay: 0.06, ease: EASE_OUT_EXPO }}
                   className="font-display font-bold tracking-[-0.03em] text-[#111815] leading-[1.08] mb-5"
-                  style={{ fontSize: 'clamp(2.25rem, 4.1vw, 3.6rem)', textWrap: 'balance' }}
+                  style={{ fontSize: 'clamp(2.15rem, 4.1vw, 3.6rem)', textWrap: 'balance' }}
                 >
                   Har bir maktab: yashil kelajak sari bir qadam
                 </motion.h1>
 
                 <motion.p
-                  initial={{ opacity: 0, y: 16 }}
+                  initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.52, delay: 0.14, ease: EASE_OUT_EXPO }}
                   className="text-base sm:text-[17px] text-[#526059] leading-[1.65] max-w-[54ch] mb-8"
@@ -222,26 +242,22 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.48, delay: 0.21, ease: EASE_OUT_EXPO }}
-                  className="flex flex-wrap items-center gap-4"
+                  className="flex flex-wrap items-center gap-3.5 sm:gap-4"
                 >
-                  <motion.button
-                    type="button"
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.98 }}
-                    transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                  <MagneticButton
                     onClick={onOpenCodeModal}
-                    className="group inline-flex items-center justify-center gap-2.5 h-12 px-7 rounded-xl bg-[#15803d] hover:bg-[#166534] text-white text-sm sm:text-[15px] font-medium transition-colors whitespace-nowrap cursor-pointer shadow-[0_6px_18px_rgba(21,128,61,0.18)]"
+                    className="group inline-flex items-center justify-center gap-2.5 h-12 px-7 rounded-xl bg-[#15803d] hover:bg-[#166534] text-white text-sm sm:text-[15px] font-medium transition-colors whitespace-nowrap cursor-pointer shadow-[0_8px_22px_rgba(21,128,61,0.2)]"
                   >
                     <span>Boshlash</span>
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-                  </motion.button>
+                  </MagneticButton>
 
                   <motion.a
                     href="#reyting"
                     whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.98 }}
                     transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
-                    className="inline-flex items-center justify-center gap-2 h-12 px-5 rounded-xl border border-[#dce3de] hover:border-[#111815] text-sm sm:text-[15px] font-medium text-[#111815] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-2 h-12 px-5 rounded-xl border border-[#dce3de] hover:border-[#111815] bg-white/90 backdrop-blur-sm text-sm sm:text-[15px] font-medium text-[#111815] transition-colors whitespace-nowrap"
                   >
                     <DuotoneIcon name="trophy" className="w-4 h-4 shrink-0" />
                     <span>TOP-10 reytingni ko‘rish</span>
@@ -250,26 +266,54 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
               </div>
 
               <motion.div
-                initial={{ opacity: 0, y: 18, scale: 0.98 }}
+                initial={{ opacity: 0, y: 20, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.65, delay: 0.1, ease: EASE_OUT_EXPO }}
-                className="lg:col-span-6"
+                transition={{ duration: 0.68, delay: 0.1, ease: EASE_OUT_EXPO }}
+                className="lg:col-span-6 flex flex-col gap-3"
               >
-                <HeroParallaxFrame className="h-full min-h-[280px] sm:min-h-[380px] lg:min-h-[440px] rounded-2xl border border-[#e4e9e5] bg-[#f7f8f7]">
-                  <EcoImage
-                    src={SITE_CONFIG.heroImage}
-                    alt="O‘quvchilar va ustoz maktab bog‘ida ko‘chat ekmoqda"
-                    fallbackTitle="Yashil Maktab"
-                    className="w-full h-full object-cover"
-                  />
-                </HeroParallaxFrame>
+                <Tilt3DPreview className="flex-1">
+                  <HeroParallaxFrame className="h-full min-h-[260px] sm:min-h-[360px] lg:min-h-[395px] rounded-2xl border border-[#e4e1d8] bg-white shadow-[0_20px_48px_rgba(17,24,21,0.08)]">
+                    <EcoImage
+                      src={SITE_CONFIG.heroImage}
+                      alt="O‘quvchilar va ustoz maktab bog‘ida ko‘chat ekmoqda"
+                      fallbackTitle="Yashil Maktab"
+                      className="w-full h-full object-cover"
+                    />
+                  </HeroParallaxFrame>
+                </Tilt3DPreview>
+
+                {/* Interactive live summary strip directly beneath hero image */}
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                  {[
+                    { label: 'Maktablar', val: data?.stats.schoolsCount ?? 0, href: '#maktablar' },
+                    { label: 'Tasdiqlangan', val: data?.stats.approvedWorksCount ?? 0, href: '#ishlar' },
+                    { label: 'Ko‘chatlar', val: data?.stats.treesPlanted ?? 0, href: '#statistika' },
+                  ].map((m, i) => (
+                    <motion.a
+                      key={m.label}
+                      href={m.href}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.42, delay: 0.28 + i * 0.06, ease: EASE_OUT_EXPO }}
+                      whileHover={{ y: -2 }}
+                      className="rounded-xl border border-[#e4e1d8] hover:border-[#b7d3bf] bg-white px-3.5 py-2.5 shadow-[0_2px_10px_rgba(17,24,21,0.04)] transition-colors flex flex-col"
+                    >
+                      <span className="font-mono text-base sm:text-lg font-semibold text-[#111815] tabular-nums leading-tight">
+                        {loading ? '—' : formatNumber(m.val)}
+                      </span>
+                      <span className="text-[11px] sm:text-xs text-[#526059] truncate mt-0.5">
+                        {m.label}
+                      </span>
+                    </motion.a>
+                  ))}
+                </div>
               </motion.div>
             </div>
           </div>
         </section>
 
         {/* 3. STATISTIKA SECTION */}
-        <section id="statistika" className="bg-[#f7f8f7] border-b border-[#e4e9e5]">
+        <section id="statistika" className="bg-[#eceae2] border-b border-[#e4e1d8]">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
             {error && (
               <div className="mb-6 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-sm text-[#b91c1c]">
@@ -279,37 +323,30 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
 
             <StaggerGroup
               stagger={0.08}
-              className="grid grid-cols-2 lg:grid-cols-4 gap-y-8 gap-x-6 lg:gap-x-0 lg:divide-x lg:divide-[#dfe6e1]"
+              className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
             >
-              {statItems.map((item, idx) => (
-                <StaggerItem
-                  key={item.label}
-                  className={
-                    idx === 0
-                      ? 'lg:pr-8'
-                      : idx === statItems.length - 1
-                        ? 'lg:pl-8'
-                        : 'lg:px-8'
-                  }
-                >
-                  <div className="mb-4">
-                    <DuotoneIconFrame size="md">
-                      <DuotoneIcon name={item.icon} className="w-6 h-6" />
-                    </DuotoneIconFrame>
-                  </div>
-                  <div
-                    className={`font-mono text-3xl sm:text-4xl font-semibold tracking-tight mb-1.5 ${
-                      item.accent ? 'text-[#15803d]' : 'text-[#111815]'
-                    }`}
-                  >
-                    {loading ? (
-                      <span className="inline-block w-20 h-9 rounded bg-[#e6ece8] animate-pulse" />
-                    ) : (
-                      <AnimatedCounter value={item.value} suffix={item.suffix} />
-                    )}
-                  </div>
-                  <div className="text-sm font-medium text-[#111815]">{item.label}</div>
-                  <div className="text-xs text-[#526059] mt-0.5">{item.sub}</div>
+              {statItems.map((item) => (
+                <StaggerItem key={item.label}>
+                  <SpotlightCard className="h-full rounded-2xl border border-[#e4e1d8] bg-white p-5 sm:p-6 shadow-[0_4px_16px_rgba(17,24,21,0.04)] hover:border-[#b7d3bf] transition-all">
+                    <div className="mb-4">
+                      <DuotoneIconFrame size="md">
+                        <DuotoneIcon name={item.icon} className="w-6 h-6" />
+                      </DuotoneIconFrame>
+                    </div>
+                    <div
+                      className={`font-mono text-2xl sm:text-4xl font-semibold tracking-tight mb-1.5 ${
+                        item.accent ? 'text-[#15803d]' : 'text-[#111815]'
+                      }`}
+                    >
+                      {loading ? (
+                        <span className="inline-block w-20 h-9 rounded bg-[#eceae2] animate-pulse" />
+                      ) : (
+                        <AnimatedCounter value={item.value} suffix={item.suffix} />
+                      )}
+                    </div>
+                    <div className="text-sm font-medium text-[#111815]">{item.label}</div>
+                    <div className="text-xs text-[#526059] mt-0.5">{item.sub}</div>
+                  </SpotlightCard>
                 </StaggerItem>
               ))}
             </StaggerGroup>
@@ -317,7 +354,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
         </section>
 
         {/* 4. REYTING TOP-10 SECTION */}
-        <section id="reyting" className="bg-white border-b border-[#e4e9e5]">
+        <section id="reyting" className="bg-[#f3f2ed] border-b border-[#e4e1d8]">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-24">
             <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
               <div>
@@ -347,11 +384,11 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
             </Reveal>
 
             <Reveal delay={0.06}>
-              <div className="rounded-2xl border border-[#e4e9e5] bg-white overflow-hidden">
+              <div className="rounded-2xl border border-[#e4e1d8] bg-white overflow-hidden shadow-[0_6px_22px_rgba(17,24,21,0.045)]">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#e4e9e5] bg-[#f7f8f7] text-xs font-medium text-[#526059]">
+                      <tr className="border-b border-[#e4e1d8] bg-[#f8f7f2] text-xs font-medium text-[#526059]">
                         <th className="py-3.5 pl-5 pr-3 w-20">O‘rin</th>
                         <th className="py-3.5 px-3">Maktab</th>
                         <th className="py-3.5 px-3 text-right w-32">Ishlar soni</th>
@@ -391,51 +428,70 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                             </td>
                           </tr>
                         ) : (
-                          currentRankings.map((school, idx) => (
-                            <motion.tr
-                              key={school.id}
-                              initial={{ opacity: 0, y: 8 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              transition={{
-                                duration: 0.28,
-                                delay: idx * 0.03,
-                                ease: EASE_OUT_EXPO,
-                              }}
-                              className="group hover:bg-[#f8fbf9] transition-colors"
-                            >
-                              <td className="py-3.5 pl-5 pr-3">
-                                <RankMedal rank={school.rank} />
-                              </td>
-                              <td className="py-3.5 px-3">
-                                <Link
-                                  to={`/maktab/${school.id}`}
-                                  className="flex items-center gap-3.5 min-w-[220px]"
-                                >
-                                  <SchoolEmblem
-                                    number={school.number}
-                                    name={school.name}
-                                    logoUrl={school.logoUrl}
-                                    size="sm"
-                                  />
-                                  <div className="min-w-0">
-                                    <div className="text-sm sm:text-[15px] font-semibold text-[#111815] group-hover:text-[#15803d] transition-colors truncate flex items-center gap-1.5">
-                                      <span className="truncate">{school.name}</span>
-                                      <ArrowUpRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-[#15803d] shrink-0" />
+                          currentRankings.map((school, idx) => {
+                            const ratio = school.points > 0 ? Math.max(0.08, school.points / maxRankingPoints) : 0;
+                            return (
+                              <motion.tr
+                                key={school.id}
+                                layout
+                                initial={{ opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{
+                                  duration: 0.28,
+                                  delay: idx * 0.035,
+                                  ease: EASE_OUT_EXPO,
+                                }}
+                                className="group hover:bg-[#f8fbf9] transition-colors"
+                              >
+                                <td className="py-3.5 pl-5 pr-3">
+                                  <RankMedal rank={school.rank} />
+                                </td>
+                                <td className="py-3.5 px-3">
+                                  <Link
+                                    to={`/maktab/${school.id}`}
+                                    className="flex items-center gap-3.5 min-w-[210px]"
+                                  >
+                                    <SchoolEmblem
+                                      number={school.number}
+                                      name={school.name}
+                                      logoUrl={school.logoUrl}
+                                      size="sm"
+                                    />
+                                    <div className="min-w-0 flex-1 max-w-md">
+                                      <div className="text-sm sm:text-[15px] font-semibold text-[#111815] group-hover:text-[#15803d] transition-colors truncate flex items-center gap-1.5">
+                                        <span className="truncate">{school.name}</span>
+                                        <ArrowUpRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-[#15803d] shrink-0" />
+                                      </div>
+                                      <div className="text-xs text-[#526059] truncate">
+                                        {school.address}
+                                      </div>
+                                      {school.points > 0 && (
+                                        <div className="mt-1.5 h-1 rounded-full bg-[#eef1ef] overflow-hidden max-w-[180px]">
+                                          <motion.div
+                                            initial={{ scaleX: 0 }}
+                                            whileInView={{ scaleX: ratio }}
+                                            viewport={{ once: true }}
+                                            transition={{
+                                              duration: 0.7,
+                                              delay: idx * 0.05,
+                                              ease: EASE_OUT_EXPO,
+                                            }}
+                                            className="h-full bg-[#15803d] origin-left rounded-full"
+                                          />
+                                        </div>
+                                      )}
                                     </div>
-                                    <div className="text-xs text-[#526059] truncate">
-                                      {school.address}
-                                    </div>
-                                  </div>
-                                </Link>
-                              </td>
-                              <td className="py-3.5 px-3 text-right font-mono text-sm text-[#526059] tabular-nums">
-                                {school.worksCount} ta
-                              </td>
-                              <td className="py-3.5 pl-3 pr-5 text-right font-mono text-sm sm:text-base font-semibold text-[#111815] tabular-nums">
-                                {formatNumber(school.points)}
-                              </td>
-                            </motion.tr>
-                          ))
+                                  </Link>
+                                </td>
+                                <td className="py-3.5 px-3 text-right font-mono text-sm text-[#526059] tabular-nums">
+                                  {school.worksCount} ta
+                                </td>
+                                <td className="py-3.5 pl-3 pr-5 text-right font-mono text-sm sm:text-base font-semibold text-[#111815] tabular-nums">
+                                  {formatNumber(school.points)}
+                                </td>
+                              </motion.tr>
+                            );
+                          })
                         )}
                       </motion.tbody>
                     </AnimatePresence>
@@ -447,7 +503,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
         </section>
 
         {/* 5. QANDAY ISHLAYDI SECTION */}
-        <section id="qanday-ishlaydi" className="bg-[#f7f8f7] border-b border-[#e4e9e5]">
+        <section id="qanday-ishlaydi" className="bg-[#eceae2] border-b border-[#e4e1d8]">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-24">
             <Reveal className="max-w-2xl mb-12">
               <h2
@@ -463,7 +519,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
             </Reveal>
 
             <div className="relative mb-12">
-              {/* Animated connecting path on desktop */}
+              {/* Interactive animated progress connector on desktop */}
               <svg
                 className="hidden md:block absolute top-[44px] left-[16%] right-[16%] w-[68%] h-4 pointer-events-none z-0"
                 viewBox="0 0 600 16"
@@ -471,50 +527,76 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                 preserveAspectRatio="none"
                 aria-hidden="true"
               >
-                <motion.path
+                <path
                   d="M0 8 H600"
-                  stroke="#b7dfc2"
+                  stroke="#dfe6e1"
                   strokeWidth="2"
                   strokeDasharray="6 6"
-                  initial={{ pathLength: 0, opacity: 0.2 }}
-                  whileInView={{ pathLength: 1, opacity: 1 }}
-                  viewport={{ once: true, amount: 0.4 }}
-                  transition={{ duration: 0.9, ease: EASE_OUT_EXPO }}
+                />
+                <motion.path
+                  d="M0 8 H600"
+                  stroke="#15803d"
+                  strokeWidth="2.5"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: activeStepIndex === 0 ? 0.16 : activeStepIndex === 1 ? 0.52 : 1 }}
+                  transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
                 />
               </svg>
 
               <StaggerGroup
-                stagger={0.1}
-                className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-6"
+                stagger={0.09}
+                className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6"
               >
-                {STEPS.map((step) => (
-                  <StaggerItem key={step.num}>
-                    <TactileCard className="h-full bg-white rounded-2xl border border-[#e4e9e5] hover:border-[#b7d3bf] p-6 sm:p-7 flex flex-col justify-between transition-colors">
-                      <div>
-                        <div className="flex items-center justify-between gap-4 mb-6">
-                          <DuotoneIconFrame size="lg">
-                            <DuotoneIcon name={step.icon} className="w-7 h-7" />
-                          </DuotoneIconFrame>
-                          <span className="font-mono text-sm font-semibold text-[#8ba092] tabular-nums">
-                            {step.num}
-                          </span>
+                {STEPS.map((step, idx) => {
+                  const isActive = activeStepIndex === idx;
+                  return (
+                    <StaggerItem key={step.num}>
+                      <SpotlightCard
+                        onClick={() => setActiveStepIndex(idx)}
+                        className={`relative h-full bg-white rounded-2xl border p-6 sm:p-7 flex flex-col justify-between transition-colors cursor-pointer ${
+                          isActive
+                            ? 'border-[#15803d]/60 shadow-[0_10px_28px_rgba(21,128,61,0.08)]'
+                            : 'border-[#e4e1d8] shadow-[0_4px_14px_rgba(17,24,21,0.035)] hover:border-[#b7d3bf]'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="active-step-indicator"
+                            transition={SPRING_SNAPPY}
+                            className="absolute left-6 right-6 bottom-0 h-[2.5px] rounded-t-full bg-[#15803d]"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div>
+                          <div className="flex items-center justify-between gap-4 mb-6">
+                            <DuotoneIconFrame size="lg">
+                              <DuotoneIcon name={step.icon} className="w-7 h-7" />
+                            </DuotoneIconFrame>
+                            <span
+                              className={`font-mono text-sm font-semibold tabular-nums transition-colors ${
+                                isActive ? 'text-[#15803d]' : 'text-[#8ba092]'
+                              }`}
+                            >
+                              {step.num}
+                            </span>
+                          </div>
+                          <h3 className="font-display text-lg font-bold text-[#111815] mb-2.5">
+                            {step.title}
+                          </h3>
+                          <p className="text-sm text-[#526059] leading-relaxed">{step.desc}</p>
                         </div>
-                        <h3 className="font-display text-lg font-bold text-[#111815] mb-2.5">
-                          {step.title}
-                        </h3>
-                        <p className="text-sm text-[#526059] leading-relaxed">{step.desc}</p>
-                      </div>
-                    </TactileCard>
-                  </StaggerItem>
-                ))}
+                      </SpotlightCard>
+                    </StaggerItem>
+                  );
+                })}
               </StaggerGroup>
             </div>
 
             {/* Scoring guide strip with bespoke duotone icons */}
             {data && data.workTypes.length > 0 && (
               <Reveal delay={0.08}>
-                <div className="bg-white rounded-2xl border border-[#e4e9e5] p-6 sm:p-8">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-[#e4e9e5]">
+                <div className="bg-white rounded-2xl border border-[#e4e1d8] shadow-[0_6px_20px_rgba(17,24,21,0.04)] p-6 sm:p-8">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-[#eceae2]">
                     <div>
                       <h3 className="font-display text-lg font-bold text-[#111815]">
                         Baholash mezonlari
@@ -567,7 +649,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
         </section>
 
         {/* 6. SO'NGGI ISHLAR SECTION */}
-        <section id="ishlar" className="bg-white border-b border-[#e4e9e5]">
+        <section id="ishlar" className="bg-[#f3f2ed] border-b border-[#e4e1d8]">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-24">
             <Reveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
               <div>
@@ -586,17 +668,17 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
             {loading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {Array.from({ length: 6 }).map((_, idx) => (
-                  <div key={idx} className="rounded-2xl border border-[#e4e9e5] overflow-hidden">
-                    <div className="aspect-[4/3] bg-[#eff2f0] animate-pulse" />
+                  <div key={idx} className="rounded-2xl border border-[#e4e1d8] bg-white overflow-hidden">
+                    <div className="aspect-[4/3] bg-[#eceae2] animate-pulse" />
                     <div className="p-5 space-y-2.5">
-                      <div className="w-2/3 h-4 bg-[#eff2f0] rounded animate-pulse" />
-                      <div className="w-full h-5 bg-[#eff2f0] rounded animate-pulse" />
+                      <div className="w-2/3 h-4 bg-[#eceae2] rounded animate-pulse" />
+                      <div className="w-full h-5 bg-[#eceae2] rounded animate-pulse" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : mergedRecentWorks.length === 0 ? (
-              <div className="rounded-2xl border border-[#e4e9e5] bg-[#f7f8f7] py-14 px-6 text-center">
+              <div className="rounded-2xl border border-[#e4e1d8] bg-white shadow-[0_4px_16px_rgba(17,24,21,0.04)] py-14 px-6 text-center">
                 <p className="text-sm text-[#526059]">Hozircha tasdiqlangan ishlar mavjud emas.</p>
               </div>
             ) : (
@@ -606,9 +688,9 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
               >
                 {mergedRecentWorks.map((work) => (
                   <StaggerItem key={work.id}>
-                    <TactileCard
+                    <SpotlightCard
                       onClick={() => setSelectedWork(work)}
-                      className="group h-full rounded-2xl border border-[#e4e9e5] bg-white overflow-hidden hover:border-[#b7d3bf] hover:shadow-[0_12px_28px_rgba(17,24,21,0.06)] transition-all cursor-pointer flex flex-col"
+                      className="group h-full rounded-2xl border border-[#e4e1d8] bg-white shadow-[0_4px_16px_rgba(17,24,21,0.04)] hover:border-[#b7d3bf] hover:shadow-[0_14px_30px_rgba(17,24,21,0.07)] transition-all cursor-pointer flex flex-col"
                     >
                       <div className="aspect-[4/3] overflow-hidden bg-[#f7f8f7]">
                         <EcoImage
@@ -669,7 +751,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                           </span>
                         </div>
                       </div>
-                    </TactileCard>
+                    </SpotlightCard>
                   </StaggerItem>
                 ))}
               </StaggerGroup>
@@ -678,7 +760,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
         </section>
 
         {/* 7. BARCHA MAKTABLAR SECTION */}
-        <section id="maktablar" className="bg-[#f7f8f7]">
+        <section id="maktablar" className="bg-[#eceae2]">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16 sm:py-24">
             <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
               <div>
@@ -731,10 +813,10 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
                   >
-                    <TactileCard className="h-full">
+                    <SpotlightCard className="h-full bg-white rounded-2xl border border-[#e4e1d8] shadow-[0_4px_16px_rgba(17,24,21,0.04)] hover:border-[#15803d]/50 hover:shadow-[0_12px_28px_rgba(17,24,21,0.07)] transition-all">
                       <Link
                         to={`/maktab/${school.id}`}
-                        className="group h-full bg-white rounded-2xl border border-[#e4e9e5] hover:border-[#15803d]/50 hover:shadow-[0_10px_24px_rgba(17,24,21,0.05)] p-5 sm:p-6 transition-all flex flex-col justify-between gap-5"
+                        className="group h-full p-5 sm:p-6 flex flex-col justify-between gap-5"
                       >
                         <div className="flex items-start gap-3.5">
                           <SchoolEmblem
@@ -771,7 +853,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
                           </span>
                         </div>
                       </Link>
-                    </TactileCard>
+                    </SpotlightCard>
                   </motion.div>
                 ))}
               </div>
@@ -781,7 +863,7 @@ export function LandingPage({ onOpenCodeModal }: LandingPageProps) {
       </main>
 
       {/* 8. FOOTER */}
-      <footer className="bg-white border-t border-[#e4e9e5]">
+      <footer className="bg-white border-t border-[#e4e1d8]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#e4e9e5]">
             <div className="md:col-span-5">

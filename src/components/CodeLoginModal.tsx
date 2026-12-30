@@ -124,7 +124,7 @@ export function CodeLoginModal({ isOpen, onClose }: CodeLoginModalProps) {
                   type="text"
                   value={accessCode}
                   onChange={(e) => setAccessCode(e.target.value.toUpperCase())}
-                  placeholder="Masalan: QUVA-021"
+                  placeholder="Tasdiqlash kodini kiriting"
                   autoComplete="off"
                   className="w-full h-12 px-4 rounded-xl border border-[#d6ded8] bg-white font-mono text-base tracking-wider uppercase text-[#111815] placeholder:text-[#9aa69f] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/15 transition-colors"
                 />
@@ -157,13 +157,6 @@ export function CodeLoginModal({ isOpen, onClose }: CodeLoginModalProps) {
                 )}
               </motion.button>
             </form>
-
-            <div className="mt-6 pt-5 border-t border-[#e4e9e5] text-xs text-[#526059] leading-relaxed">
-              Sinov uchun namunaviy maktab kodlari:{' '}
-              <span className="font-mono text-[#111815]">EKO-103A</span>,{' '}
-              <span className="font-mono text-[#111815]">EKO-164B</span>,{' '}
-              <span className="font-mono text-[#111815]">EKO-188C</span>
-            </div>
           </motion.div>
         </motion.div>
       )}

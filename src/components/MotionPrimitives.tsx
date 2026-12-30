@@ -1,5 +1,12 @@
-import { type ReactNode, useRef } from 'react';
-import { motion, useScroll, useSpring, useTransform } from 'motion/react';
+import { type MouseEvent, type ReactNode, useRef } from 'react';
+import {
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'motion/react';
 
 export const EASE_OUT_EXPO = [0.22, 1, 0.36, 1] as const;
 
@@ -16,6 +23,13 @@ export const SPRING_GENTLE = {
   damping: 28,
 };
 
+export const SPRING_MAGNET = {
+  type: 'spring' as const,
+  stiffness: 260,
+  damping: 20,
+  mass: 0.4,
+};
+
 export function ScrollProgressBar() {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -27,7 +41,7 @@ export function ScrollProgressBar() {
   return (
     <motion.div
       style={{ scaleX }}
-      className="fixed top-0 left-0 right-0 h-[2.5px] bg-[#15803d] origin-left z-50 pointer-events-none"
+      className="fixed top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#15803d] via-[#16a34a] to-[#4ade80] origin-left z-50 pointer-events-none"
       aria-hidden="true"
     />
   );
@@ -45,8 +59,8 @@ export function Reveal({ children, delay = 0, y = 20, className = '' }: RevealPr
     <motion.div
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.16 }}
-      transition={{ duration: 0.52, delay, ease: EASE_OUT_EXPO }}
+      viewport={{ once: true, amount: 0.14 }}
+      transition={{ duration: 0.54, delay, ease: EASE_OUT_EXPO }}
       className={className}
     >
       {children}
@@ -65,7 +79,7 @@ export function StaggerGroup({ children, className = '', stagger = 0.07 }: Stagg
     <motion.div
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, amount: 0.14 }}
+      viewport={{ once: true, amount: 0.12 }}
       variants={{
         hidden: {},
         visible: {
@@ -213,5 +227,135 @@ export function TactileCard({ children, className = '', onClick }: TactileCardPr
     >
       {children}
     </motion.div>
+  );
+}
+
+interface SpotlightCardProps {
+  children: ReactNode;
+  className?: string;
+  onClick?: () => void;
+}
+
+export function SpotlightCard({ children, className = '', onClick }: SpotlightCardProps) {
+  const mouseX = useMotionValue(-300);
+  const mouseY = useMotionValue(-300);
+
+  function handleMouseMove(e: MouseEvent<HTMLDivElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    mouseX.set(e.clientX - rect.left);
+    mouseY.set(e.clientY - rect.top);
+  }
+
+  function handleMouseLeave() {
+    mouseX.set(-300);
+    mouseY.set(-300);
+  }
+
+  const spotlight = useMotionTemplate`radial-gradient(280px circle at ${mouseX}px ${mouseY}px, rgba(22, 163, 74, 0.11), transparent 72%)`;
+
+  return (
+    <motion.div
+      whileHover={{ y: -3 }}
+      whileTap={onClick ? { scale: 0.992 } : undefined}
+      transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      onClick={onClick}
+      className={`group/spot relative overflow-hidden ${className}`}
+    >
+      <motion.div
+        aria-hidden="true"
+        style={{ background: spotlight }}
+        className="pointer-events-none absolute inset-0 z-10 opacity-0 group-hover/spot:opacity-100 transition-opacity duration-300"
+      />
+      <div className="relative z-20 h-full flex flex-col">{children}</div>
+    </motion.div>
+  );
+}
+
+interface Tilt3DPreviewProps {
+  children: ReactNode;
+  className?: string;
+}
+
+export function Tilt3DPreview({ children, className = '' }: Tilt3DPreviewProps) {
+  const rotateX = useMotionValue(0);
+  const rotateY = useMotionValue(0);
+  const springX = useSpring(rotateX, { stiffness: 180, damping: 24 });
+  const springY = useSpring(rotateY, { stiffness: 180, damping: 24 });
+
+  function handleMouseMove(e: MouseEvent<HTMLDivElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    rotateX.set(-py * 5.5);
+    rotateY.set(px * 5.5);
+  }
+
+  function handleMouseLeave() {
+    rotateX.set(0);
+    rotateY.set(0);
+  }
+
+  return (
+    <div style={{ perspective: 1100 }} className={className}>
+      <motion.div
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        style={{ rotateX: springX, rotateY: springY, transformStyle: 'preserve-3d' }}
+        className="h-full will-change-transform"
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+}
+
+interface MagneticButtonProps {
+  children: ReactNode;
+  onClick?: () => void;
+  className?: string;
+  type?: 'button' | 'submit';
+  ariaLabel?: string;
+}
+
+export function MagneticButton({
+  children,
+  onClick,
+  className = '',
+  type = 'button',
+  ariaLabel,
+}: MagneticButtonProps) {
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const springX = useSpring(x, SPRING_MAGNET);
+  const springY = useSpring(y, SPRING_MAGNET);
+
+  function handleMouseMove(e: MouseEvent<HTMLButtonElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = (e.clientX - (rect.left + rect.width / 2)) * 0.16;
+    const relY = (e.clientY - (rect.top + rect.height / 2)) * 0.18;
+    x.set(Math.max(-8, Math.min(8, relX)));
+    y.set(Math.max(-6, Math.min(6, relY)));
+  }
+
+  function handleMouseLeave() {
+    x.set(0);
+    y.set(0);
+  }
+
+  return (
+    <motion.button
+      type={type}
+      aria-label={ariaLabel}
+      onClick={onClick}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={{ x: springX, y: springY }}
+      whileTap={{ scale: 0.97 }}
+      className={className}
+    >
+      {children}
+    </motion.button>
   );
 }

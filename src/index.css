@@ -65,8 +65,15 @@
 }
 
 /* Canvas & secondary tinted surfaces */
-.dark .bg-\[\#f7f8f7\] {
+.dark .bg-\[\#f7f8f7\],
+.dark .bg-\[\#f3f2ed\] {
   background-color: #0b110e;
+}
+.dark .bg-\[\#eceae2\] {
+  background-color: #0e1612;
+}
+.dark .bg-\[\#f8f7f2\] {
+  background-color: #16211b;
 }
 .dark .bg-\[\#fafbfa\] {
   background-color: #16211b;
@@ -138,7 +145,8 @@
 .dark .border-\[\#dfe6e1\],
 .dark .border-\[\#dce3de\],
 .dark .border-\[\#d6ded8\],
-.dark .border-\[\#c7d3cb\] {
+.dark .border-\[\#c7d3cb\],
+.dark .border-\[\#e4e1d8\] {
   border-color: #24332b;
 }
 .dark .border-\[\#eef1ef\] {
